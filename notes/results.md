@@ -388,6 +388,29 @@ RTI 16 of 17, POCSO 20 of 20 and Arbitration 40 of 40 changes are understood, as
 
 **Only M0's rows are a result.** Every other label is the baseline's own output, so its 100% on them is by construction: those rows check the harness (every silver item reproduces its own after-text from the files it carries), not the baseline. M0's after-texts were written by hand, independently of the baseline, and the harness gives what `engine/replay.py` does: 12 of 16 exact, 15 the same words. They're in-sample, since M1's rules were written on them. The baseline's row by IndiaAmend-200's strata waits for T21, and the UK held-out set's for T22.
 
-**Two items show no law to target.** The IBC's 2021 Act s.8 inserts Chapter III-A after Chapter III of Part II, and the Arbitration Act's 2019 Act s.10 inserts Part IA after Part I. The input shows the files a provision names by section, article or Schedule, and these name only a Chapter or Part, so they show none; the baseline's target (s.54, s.43) is outside the input and the harness counts them invalid. Both are unchecked (`shown` false), so no silver example is affected. T19's input should show the named Chapter's or Part's last section before IndiaAmend-200 is drawn.
+**Two items show no law to target.** The IBC's 2021 Act s.8 inserts Chapter III-A after Chapter III of Part II, and the Arbitration Act's 2019 Act s.10 inserts Part IA after Part I. The input shows the files a provision names by section, article or Schedule, and these name only a Chapter or Part, so they show none; the baseline's target (s.54, s.43) is outside the input and the harness counts them invalid. Both are unchecked (`shown` false), so no silver example is affected. T19's input should show the named Chapter's or Part's last section before IndiaAmend-200 is drawn. (Fixed 30 Nov: see there.)
 
 Not built yet, and when: money per Act at a reference price with T26, which states one; whole-set numbers reweighted to the held-out Acts' failure rate (decision 3) with T21's strata; act-level exact match stays in `engine/reconstruct.py`.
+
+## 2026-11-30: T25's invariants, and T19's Chapter and Part inputs
+
+**The verifier.** `eval/verify.py` checks any system's operations, op by op, without a consolidation:
+
+- **only cited provisions change:** each target is in a file the amending text names, or beside a Chapter or Part it inserts after, and its last label is cited ("(d)", "proviso", "S. No. 15");
+- **nothing outside the target moves:** the executor changed only the target's lines, and added or removed files only for a whole-file target;
+- **labels stay in sequence:** no file has more siblings out of order or repeated than before;
+- **quotes balance:** no file has more unpaired double quotes than before.
+
+Run on each item's gold operations (the baseline's, for M0), `uv run eval/verify.py out/examples/*.jsonl history/*.yaml`:
+
+| Items | Flagged | Of |
+|---|---|---|
+| Silver (consolidation-checked) | 0 | 75 |
+| M0 (hand-written after-text) | 0 | 16 |
+| Unchecked | 4 | 49 |
+
+**No false alarm on the 91 checked items.** Of the 4 unchecked items flagged, 3 are real errors in what the baseline and executor made: the 2019 Arbitration Act's s.2 inserts clause (ca) with a stray closing quote from the Gazette's typesetting (and nests the new clause (j) under (i)); its s.14 inserts an Eighth Schedule whose list runs (i) to (ix) and then repeats (ii); the IBC's 2018 Act s.3 inserts s.5(24A) with two clauses (i) among the same siblings, a list of sub-clauses laid out as letters. The fourth (the IBC's 2018 Act s.22) substitutes s.29A's proviso to clause (iii) of the Explanation, and the executor removes the old proviso's clauses (A) to (C) with it: right for the law, but the parse lays them out as the proviso's siblings rather than under it, so the change is outside the target as parsed. It's a flag on the parse's shape, not a wrong law. Recall on deliberately corrupted operations (E8) is week 9's, as M2.md has it; wrong words and a missing edit leave no structural trace, so E8 will likely need checks against the amending text's quoted words too.
+
+One false alarm was fixed on the way: the 2019 Arbitration Act closes a quoted block with ’’, and the quote-stripping that finds what a provision names ran on to the next ” and swallowed "(b) in sub-section (4), after the proviso". `model/examples.py` now closes “ at ’’ too, as the baseline does; no example's input changed.
+
+**T19's inputs.** A provision that inserts after a Chapter or Part ("After Chapter III", "After Part I") now shows each such folder's first and last sections by heading, so the section a new Chapter follows is a target the input shows. The two items of 26 Nov (the IBC's Chapter III-A, the Arbitration Act's Part IA) now show it, and no other example's input changed. With them, the harness finds every item's gold operations valid on the files it carries: 140 of 140, 97% exact (M0's 12 of 16 as before).

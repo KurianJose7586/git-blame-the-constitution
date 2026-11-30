@@ -385,3 +385,31 @@ def test_the_harness_scores_the_law_produced():
         assert score(item, bad)["valid"] is False and score(item, bad)["unintended"] is None
     rows = main(["regex", str(ROOT / "history" / "constitution.yaml"), str(ROOT / "history" / "rti-act.yaml"), "--runs", "1"])
     assert len(rows) == 16 and sum(r["exact"] for r in rows) == 12  # as engine/replay.py has it
+
+
+def test_the_verifier_flags_what_breaks_an_invariant():
+    """M2.md T25: an edit the text doesn't cite, one that moves text outside its target, labels out of sequence
+    and unpaired quotes are flagged; a correct edit isn't."""
+    from verify import breaks, moved, problems
+    text = "In article 15, in clause (2), in sub-clause (a), for the word “shops”, the word “markets” shall be substituted."
+    good = {"op": "SUBSTITUTE_WORDS", "target": "art.15(2)(a)", "old": "shops", "new": "markets"}
+    assert problems(F, text, [good]) == []
+    assert "not cited" in problems(F, text, [{**good, "target": "art.15(2)(b)", "old": "wells"}])[0]
+    assert "unpaired quotes" in problems(F, text, [{**good, "new": "“markets"}])[0]
+    early = {"op": "INSERT_NODE", "target": "art.15(1)", "position": "before", "block": "(2A) Nothing here."}
+    assert "labels out of sequence" in problems(F, "In article 15, before clause (1), insert ...", [early])[0]
+    assert breaks("- (1) a\n- (3) b\n- (2) c") == 1 and breaks("- (1) a\n- (1A) b\n- (3) c") == 0
+    after = {**F, "part-iii/article-015.md": ART.replace("access to shops", "access to markets").replace("any citizen", "anyone")}
+    path = "part-iii/article-015.md"
+    assert moved(F, after, path, 4, 5) == [f"{path} lines 3-3 changed outside the target"]  # (2)(a) is lines 4 to 5
+    assert problems({}, "In section 9, ...", [good])[0].startswith("doesn't apply")
+
+
+def test_the_input_shows_where_a_new_chapter_goes():
+    """M2.md T19: "After Chapter III" shows each Chapter III's first and last sections, which a new Chapter follows."""
+    from examples import example, folders
+    assert folders("After Chapter III of Part II, ‘CHAPTER IV ...’") == {"part-ii/chapter-iii/"}
+    law = {f"part-ii/chapter-iii/section-0{n}.md": f"# {n}. Heading {n}.\n" for n in (33, 40, 54)}
+    law["part-ii/chapter-iv/section-055.md"] = "# 55. Heading 55.\n"
+    targets = example(law, "Insertion of new Chapter III-A.", "After Chapter III of the principal Act, ...", [])[2]
+    assert targets == ["s.33", "s.54"]

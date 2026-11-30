@@ -25,9 +25,23 @@ NAMED = re.compile(rf"(?<![\w-])(?i:(section|article)s?)\s+((?:\d+[A-Z]*(?:,\s*|
                    rf"|\b((?i:{'|'.join(ORDINALS)}))\s+Schedule\b|\bthe\s+Schedule\b|\b(Preamble)\b")  # "sub-section 3"
 
 
+FOLDER = re.compile(r"\b(?i:after|before)\s+(Chapter|Part)\s+([IVXL]+(?:-?[A-Z])?)\b(?:\s+of\s+Part\s+([IVXL]+[A-Z]?)\b)?")
+
+
+def unquote(text):
+    return re.sub(r"“.*?(?:”|’’)|\"[^\"]*\"|(?<!\w)[‘'][^’']*[’'](?!\w)", " ", text, flags=re.S)  # ’’ closes “ too
+    # (the 2019 Arbitration Act's s.6); "debtor’s" closes nothing
+
+
+def folders(text):
+    """The folders of the Chapters and Parts a provision inserts beside: "After Chapter III of Part II" names
+    "part-ii/chapter-iii/"; its sections are where a new Chapter goes."""
+    return {(f"part-{m[3].lower()}/" if m[3] else "") + f"{m[1].lower()}-{m[2].lower()}/" for m in FOLDER.finditer(unquote(text))}
+
+
 def named(text):
     """The file IDs a provision names outside its quotations."""
-    text = re.sub(r"“[^”]*”|\"[^\"]*\"|(?<!\w)[‘'][^’']*[’'](?!\w)", " ", text)  # "debtor’s" closes nothing
+    text = unquote(text)
     ids = set()
     for m in NAMED.finditer(text):
         if m[1]:  # "sections 38 to 42" is every section between
@@ -68,6 +82,12 @@ def example(files, heading, text, ops):
     order = [p for p in in_order(list(files)) if file_id(p)]
     full = {p for p in order if file_id(p) in named(f"{heading}\n{text}")}
     near = {order[i + d] for i, p in enumerate(order) if p in full for d in (-1, 1) if 0 <= i + d < len(order)}
+    for f in folders(f"{heading}\n{text}"):  # each such folder's first and last sections, by heading
+        groups = {}
+        for p in order:
+            if (i := ("/" + p).find("/" + f)) >= 0:  # "chapter-iii/" is in each Part that has one
+                groups.setdefault(("/" + p)[:i + len(f) + 1], []).append(p)
+        near |= {g[k] for g in groups.values() for k in (0, -1)}
     law, targets = [], []
     for p in order:
         if p in full:
