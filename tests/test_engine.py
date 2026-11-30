@@ -413,3 +413,24 @@ def test_the_input_shows_where_a_new_chapter_goes():
     law["part-ii/chapter-iv/section-055.md"] = "# 55. Heading 55.\n"
     targets = example(law, "Insertion of new Chapter III-A.", "After Chapter III of the principal Act, ...", [])[2]
     assert targets == ["s.33", "s.54"]
+
+
+def test_synthetic_provisions_apply_and_read_back():
+    """M2.md T23: every synthetic provision's operations apply, and the baseline reads its drafting back to the
+    same law (the template half is the baseline's own drafting)."""
+    import random
+    from baseline import baseline
+    from synthetic import body, provision
+    law = {**F, "chapter-ii/section-007.md": "# 7. Powers of the Board.\n\n- (1) The Board may make regulations for "
+           "the purposes of this Act.\n- (2) Every regulation shall be laid before each House of Parliament.\n"
+           "  - (a) as soon as may be after it is made; and\n  - (b) while it is in session.\n"}
+    vocab = [line for t in law.values() for line in t.split("\n") if len(body(line).split()) > 3]
+    rng, made = random.Random(0), []
+    while len(made) < 30:
+        if got := provision(rng, law, vocab):
+            made.append(got)
+    for heading, text, ops, after in made:
+        assert apply(law, ops) == after
+        got, misses = baseline(text)
+        assert not misses and apply(law, got) == after, text
+    assert len({op["op"] for *_, ops, _ in made for op in ops}) >= 6  # most of the eight

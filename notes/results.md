@@ -414,3 +414,22 @@ Run on each item's gold operations (the baseline's, for M0), `uv run eval/verify
 One false alarm was fixed on the way: the 2019 Arbitration Act closes a quoted block with ’’, and the quote-stripping that finds what a provision names ran on to the next ” and swallowed "(b) in sub-section (4), after the proviso". `model/examples.py` now closes “ at ’’ too, as the baseline does; no example's input changed.
 
 **T19's inputs.** A provision that inserts after a Chapter or Part ("After Chapter III", "After Part I") now shows each such folder's first and last sections by heading, so the section a new Chapter follows is a target the input shows. The two items of 26 Nov (the IBC's Chapter III-A, the Arbitration Act's Part IA) now show it, and no other example's input changed. With them, the harness finds every item's gold operations valid on the files it carries: 140 of 140, 97% exact (M0's 12 of 16 as before).
+
+## 2026-11-30: T23's template half, and T22 blocked
+
+**Synthetic examples.** `model/synthetic.py` takes a section or article of a parsed Act, makes one to three random edits on it (any of the eight operations, each on a different provision, in document order), and writes the amending provision as an Indian amending Act would, in the drafting the baseline reads. Replacement words and new clauses come from elsewhere in the same Act, so the vocabulary is real even where the sense isn't. An example is kept only when the executor applies every operation, and its input and output are made by `model/examples.py`, so it has the same shape as silver.
+
+`uv run model/synthetic.py out/examples/synthetic.jsonl 50000 23 out/constitution-current out/ibc/code-2016 out/pocso/current out/arbitration/current-2021 out/rti-act-current` (14.5 minutes):
+
+| | |
+|---|---|
+| Examples | 50,000, all inputs distinct, every one applied by the executor |
+| Read back by the baseline to the same law | 50,000 |
+| By Act | IBC 10,303, Arbitration 10,166, Constitution 10,142, RTI 9,774, POCSO 9,615 |
+| Instructions per provision | 1: 39,691; 2: 8,069; 3: 2,240 |
+| Operations | SUBSTITUTE_WORDS 19,314, OMIT_WORDS 13,352, INSERT_WORDS 12,681, ADD_AT_END 4,543, SUBSTITUTE_NODE 4,323, INSERT_NODE 4,112, OMIT_NODE 3,503, RENUMBER 721 |
+| Input length | median 1,253 characters, longest 12,239 |
+
+The baseline reading every one back is the template half's definition, not a result: it is drafting the baseline already knows, like silver, and it teaches the model the task's shape and the executor's targets, not hard drafting. Two generator bugs the read-back check caught on the way, both fixed: a quoted span ending on a lone "." kept the space before it ("Tamil Nadu "), and the same short edit was drawn twice (2,279 repeats in the first 50,000). Schedules are left out (their drafting is a template of its own), and synthetic records carry no before and after files, to keep the file at 107 MB; `eval/verify.py` and `eval/run.py` don't read them. The paraphrased half waits for T26's 70B model and goes to its own file, for E7. The file stays local: it carries Constitution text.
+
+**T22 is blocked on access.** legislation.gov.uk's AWS WAF answers every scripted request with a challenge (HTTP 202, `x-amzn-waf-action: challenge`, no body), including `robots.txt` and including requests identified as its fair-use policy asks. That policy also sends large one-off downloads to the bulk datasets on research.legislation.gov.uk, which answer 401 without a login. Five requests were made, none got data, and nothing worked around the challenge. `ingest/uk.py` (cached, one request a second, identified) is written and untested; M2.md's "Needs you" has the request for bulk access.
