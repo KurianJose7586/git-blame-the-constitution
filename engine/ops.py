@@ -252,6 +252,20 @@ def check(op):
         raise EditError(f"{op}: every or last, not both")
 
 
+def owned(lines, target, end, depth):
+    """The end of a proviso's or an Explanation's lines with its own list ("(A) a scheduled bank; or"), printed after
+    it at its depth (contract 2 nests nothing under them): the list goes with it. Only a list that starts there is
+    its own: a proviso to (a) printed before (b) leaves (b) alone. eval/verify.py reads a target's extent with it."""
+    if not re.search(r"/(?:proviso|explanation)\d*$", target):
+        return end
+    item = end < len(lines) and ITEM.match(lines[end])
+    label = item and len(item[1]) // 2 == depth and LABEL.match(item[2])
+    while label and (label[1] or label[2]) in ("1", "a", "i", "A") and end < len(lines) \
+            and (item := ITEM.match(lines[end])) and len(item[1]) // 2 == depth and LABEL.match(item[2]):
+        end += 1
+    return end
+
+
 def apply_one(files, op):
     check(op)
     name, target = op["op"], op["target"]
@@ -278,15 +292,8 @@ def apply_one(files, op):
     if first is None:  # a whole file: everything after the heading
         first = 1 if lines[0].startswith("# ") else 0
         end = len(lines) - (lines[-1] == "")
-    elif name in ("SUBSTITUTE_NODE", "OMIT_NODE", "INSERT_NODE") and re.search(r"/(?:proviso|explanation)\d*$", target):
-        # a proviso's or an Explanation's own list ("(A) a scheduled bank; or") is printed after it at its depth
-        # (contract 2 nests nothing under them): it goes with it. Only a list that starts there is its own: a
-        # proviso to (a) printed before (b) leaves (b) alone
-        item = end < len(lines) and ITEM.match(lines[end])
-        label = item and len(item[1]) // 2 == depth and LABEL.match(item[2])
-        while label and (label[1] or label[2]) in ("1", "a", "i", "A") and end < len(lines) \
-                and (item := ITEM.match(lines[end])) and len(item[1]) // 2 == depth and LABEL.match(item[2]):
-            end += 1
+    elif name in ("SUBSTITUTE_NODE", "OMIT_NODE", "INSERT_NODE"):
+        end = owned(lines, target, end, depth)
     region = "\n".join(lines[first:end])
     schedule = fid.startswith("sch.")
 

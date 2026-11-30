@@ -11,11 +11,17 @@ ops before it left:
   target's own only for a whole-file target
 - labels stay in sequence: no file has more siblings out of order or repeated than before
 - quotes balance: no file has more unpaired double quotes than before
+- the words are the text's: every word an operation writes or looks for (old, new, anchor, text, block, to, label)
+  is a run of the amending text's words
+- every quotation is used: each quoted run of words in the amending text is in some operation
 
 The CLI runs it on each item's gold operations (the baseline's, for M0's items, which have none) and counts the
-items flagged: on checked items, every flag is a false alarm. Exact match against a consolidation stays in
-engine/reconstruct.py and eval/run.py.
+items flagged: on checked items, every flag is a false alarm. With --e8 it measures E8 instead: each correct output
+(silver, and M0's where the baseline is exact) is corrupted three ways, a wrong target, wrong words and a missing
+edit, and the recall is the share flagged. Exact match against a consolidation stays in engine/reconstruct.py and
+eval/run.py.
 """
+import random
 import json
 import re
 import sys
@@ -26,8 +32,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run import items, regex  # noqa: E402  (run.py puts engine/ and model/ on the path)
 from baseline import labels  # noqa: E402
-from examples import folders, named, unquote  # noqa: E402
-from ops import ROMANS, EditError, apply_one, file_id, find, nodes  # noqa: E402
+from examples import QUOTED, folders, named, unquote  # noqa: E402
+from ops import ROMANS, EditError, apply, apply_one, file_id, find, nodes, owned  # noqa: E402
+from reconstruct import load, words  # noqa: E402
+
+FIELDS = ("old", "new", "anchor", "text", "block", "to", "label")
+INSTRUCTION = re.compile(r"\bshall\s+be\s+(?:omitted|substituted|inserted|added|re-?numbered|re-?lettered)\b", re.I)
+
+
+def run_of(text):
+    """A text's words, spaced so that one run's being inside another is a substring test."""
+    return f" {' '.join(words(text))} "
 
 KINDS = {"proviso": "proviso", "explanation": "explanation", "heading": "heading", "para": "paragraph"}
 
@@ -69,15 +84,22 @@ def key(label, roman):
 
 
 def breaks(text):
-    """Siblings out of order or repeated, over a file's labelled lists."""
-    lists = defaultdict(list)
+    """Siblings out of order or repeated, over a file's labelled lists. A list that starts afresh just after a
+    proviso or an Explanation at its depth is that provision's own (ops.owned), not more of the siblings."""
+    lists, after_unlabelled = defaultdict(list), set()
     for suffix, _, _, depth in nodes(text):
-        if m := re.fullmatch(r"(.*)\(([^)]+)\)", suffix):
-            lists[m[1], depth].append(m[2])
+        m = re.fullmatch(r"(.*)\(([^)]+)\)", suffix)
+        if not m:
+            after_unlabelled.add(depth)
+            continue
+        if depth in after_unlabelled and m[2] in ("1", "a", "i", "A"):
+            lists[m[1], depth].append(None)  # where its own list starts
+        after_unlabelled.discard(depth)
+        lists[m[1], depth].append(m[2])
     n = 0
     for ls in lists.values():
-        roman = all(re.match(r"[ivx]", x) for x in ls) and any(x in ROMANS[1:] for x in ls)  # (i), (ii): not (i), (j)
-        n += sum(key(a, roman) >= key(b, roman) for a, b in zip(ls, ls[1:]))
+        roman = all(re.match(r"[ivx]", x) for x in ls if x) and any(x in ROMANS[1:] for x in ls)  # (i), (ii): not (i), (j)
+        n += sum(key(a, roman) >= key(b, roman) for a, b in zip(ls, ls[1:]) if a and b)
     return n
 
 
@@ -86,27 +108,109 @@ def unpaired(text):
 
 
 def problems(files, text, ops):
-    out = []
+    out, said = [], run_of(text)
+    written = [run_of(op[k]) for op in ops if isinstance(op, dict) for k in FIELDS if isinstance(op.get(k), str)]
+    for q in QUOTED.findall(text):  # a missing edit leaves its quotation unused
+        if words(q) and not any(run_of(q) in w for w in written):
+            out.append(f"the quotation {' '.join(q.split())[:50]!r} is in no operation")
+    asked = len(INSTRUCTION.findall(unquote(text)))  # each makes one operation or more
+    if len(ops) < asked:
+        out.append(f"{asked} instructions, {len(ops)} operations")
     for op in ops:
         target = str(op.get("target")) if isinstance(op, dict) else ""
         try:
-            path, first, end, _ = find(files, target)
+            path, first, end, depth = find(files, target)
             after = apply_one(files, op)
         except (EditError, AttributeError) as e:
             return out + [f"doesn't apply: {e}"[:300]]
         if not cited(target, path, text):
             out.append(f"{target}: not cited by the amending text")
+        if first is not None and op["op"] in ("SUBSTITUTE_NODE", "OMIT_NODE", "INSERT_NODE"):  # its own list
+            end = owned(files[path].split("\n"), target, end, depth)
         out += [f"{target}: {m}" for m in moved(files, after, path, first, end)]
         for p in sorted(p for p in after if after[p] != files.get(p)):
             if breaks(after[p]) > breaks(files.get(p, "")):
                 out.append(f"{target}: labels out of sequence in {p}")
             if unpaired(after[p]) > unpaired(files.get(p, "")):
                 out.append(f"{target}: unpaired quotes in {p}")
+        out += [f"{target}: its {k} isn't the amending text's" for k in FIELDS
+                if isinstance(op.get(k), str) and words(op[k]) and run_of(op[k]) not in said]
         files = after
     return out
 
 
-if __name__ == "__main__":
+def corrupt(rng, before, ops, how):
+    """The ops with one mistake of a kind (E8), or None where the kind doesn't fit."""
+    i = rng.randrange(len(ops))
+    if how == "missing edit":
+        return ops[:i] + ops[i + 1:]
+    now = apply(before, ops[:i])
+    if how == "wrong target":  # another provision of the law shown, where the op still applies and gives another
+        ids = [file_id(p) + s for p in now if file_id(p) for s in [""] + [n[0] for n in nodes(now[p])]]  # law, if
+        ids = [t for t in ids if t != ops[i]["target"] and "/para" not in t]  # one does: the same words found
+        rng.shuffle(ids)  # from the whole section are the same edit, not a mistake
+        right = apply_one(now, ops[i])
+        for t in ids[:40]:
+            try:
+                if apply_one(now, {**ops[i], "target": t}) != right:
+                    return ops[:i] + [{**ops[i], "target": t}] + ops[i + 1:]
+            except EditError:
+                continue
+        return ops[:i] + [{**ops[i], "target": ids[0]}] + ops[i + 1:] if ids else None
+    k = next((k for k in ("new", "text", "block") if k in ops[i] and ops[i]["op"] != "OMIT_WORDS"), None)
+    spots = [m for m in re.finditer(r"[A-Za-z]{3,}", ops[i][k])] if k else []
+    vocab = sorted({w for t in now.values() for w in re.findall(r"[A-Za-z]{3,}", t)})
+    if not spots:
+        return None
+    m, w = rng.choice(spots), rng.choice(vocab)
+    if w.lower() == m[0].lower():
+        return None
+    return ops[:i] + [{**ops[i], k: ops[i][k][:m.start()] + w + ops[i][k][m.end():]}] + ops[i + 1:]
+
+
+def e8(paths, limit=None, seed=0):
+    """Recall on corrupted correct outputs, by kind of mistake, and how much of it the executor alone gives.
+    Synthetic records carry no files: their law is loaded from the folder they name."""
+    rng, rows, laws = random.Random(seed), Counter(), {}
+    for path in paths:
+        for n, item in enumerate(items(path)):
+            if limit and n >= limit:
+                break
+            before = item.get("before") or laws.setdefault(item["law"], load(item["law"]))
+            if item["output"] is None:  # M0: the baseline's ops, where they give the law exactly
+                ops = json.loads(regex(item["input"]))
+                try:
+                    if apply(before, ops) != item["after"]:
+                        continue
+                except EditError:
+                    continue
+            elif item.get("silver") or item.get("half"):
+                ops = json.loads(item["output"])
+            else:
+                continue
+            text = item["input"].split("\n---\n")[0]
+            rows["correct"] += 1
+            rows["false alarms"] += bool(problems(before, text, ops))
+            for how in ("wrong target", "wrong words", "missing edit"):
+                bad = corrupt(rng, before, ops, how)
+                if bad is None:
+                    continue
+                found = problems(before, text, bad)
+                rows[how, "n"] += 1
+                rows[how, "caught"] += bool(found)
+                rows[how, "by the executor"] += bool(found) and found[-1].startswith("doesn't apply")
+    print(f"| Mistake | Outputs | Caught | By the executor alone |\n|---|---|---|---|")
+    for how in ("wrong target", "wrong words", "missing edit"):
+        n = rows[how, "n"]
+        print(f"| {how} | {n} | {rows[how, 'caught']} ({100 * rows[how, 'caught'] / max(n, 1):.0f}%) | {rows[how, 'by the executor']} |")
+    print(f"\nFalse alarms on the {rows['correct']} correct outputs: {rows['false alarms']}")
+    return rows
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--e8"]:  # --e8 [--limit N] FILE...: N items per file at most
+    limited = sys.argv[2:3] == ["--limit"]
+    e8(sys.argv[4:] if limited else sys.argv[2:], int(sys.argv[3]) if limited else None)
+elif __name__ == "__main__":
     flagged, total = Counter(), Counter()
     for path in sys.argv[1:]:
         for item in items(path):

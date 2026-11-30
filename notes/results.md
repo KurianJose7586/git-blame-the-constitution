@@ -409,7 +409,7 @@ Run on each item's gold operations (the baseline's, for M0), `uv run eval/verify
 | M0 (hand-written after-text) | 0 | 16 |
 | Unchecked | 4 | 49 |
 
-**No false alarm on the 91 checked items.** Of the 4 unchecked items flagged, 3 are real errors in what the baseline and executor made: the 2019 Arbitration Act's s.2 inserts clause (ca) with a stray closing quote from the Gazette's typesetting (and nests the new clause (j) under (i)); its s.14 inserts an Eighth Schedule whose list runs (i) to (ix) and then repeats (ii); the IBC's 2018 Act s.3 inserts s.5(24A) with two clauses (i) among the same siblings, a list of sub-clauses laid out as letters. The fourth (the IBC's 2018 Act s.22) substitutes s.29A's proviso to clause (iii) of the Explanation, and the executor removes the old proviso's clauses (A) to (C) with it: right for the law, but the parse lays them out as the proviso's siblings rather than under it, so the change is outside the target as parsed. It's a flag on the parse's shape, not a wrong law. Recall on deliberately corrupted operations (E8) is week 9's, as M2.md has it; wrong words and a missing edit leave no structural trace, so E8 will likely need checks against the amending text's quoted words too.
+**No false alarm on the 91 checked items.** Of the 4 unchecked items flagged, 3 are real errors in what the baseline and executor made: the 2019 Arbitration Act's s.2 inserts clause (ca) with a stray closing quote from the Gazette's typesetting (and nests the new clause (j) under (i)); its s.14 inserts an Eighth Schedule whose list runs (i) to (ix) and then repeats (ii); the IBC's 2018 Act s.3 inserts s.5(24A) with two clauses (i) among the same siblings, a list of sub-clauses laid out as letters (corrected the same day, with E8: the second (i) opens the Explanation's own list of relatives, so it's the parse's shape too, not a wrong law). The fourth (the IBC's 2018 Act s.22) substitutes s.29A's proviso to clause (iii) of the Explanation, and the executor removes the old proviso's clauses (A) to (C) with it: right for the law, but the parse lays them out as the proviso's siblings rather than under it, so the change is outside the target as parsed. It's a flag on the parse's shape, not a wrong law. Recall on deliberately corrupted operations (E8) is week 9's, as M2.md has it; wrong words and a missing edit leave no structural trace, so E8 will likely need checks against the amending text's quoted words too.
 
 One false alarm was fixed on the way: the 2019 Arbitration Act closes a quoted block with ’’, and the quote-stripping that finds what a provision names ran on to the next ” and swallowed "(b) in sub-section (4), after the proviso". `model/examples.py` now closes “ at ’’ too, as the baseline does; no example's input changed.
 
@@ -433,3 +433,29 @@ One false alarm was fixed on the way: the 2019 Arbitration Act closes a quoted b
 The baseline reading every one back is the template half's definition, not a result: it is drafting the baseline already knows, like silver, and it teaches the model the task's shape and the executor's targets, not hard drafting. Two generator bugs the read-back check caught on the way, both fixed: a quoted span ending on a lone "." kept the space before it ("Tamil Nadu "), and the same short edit was drawn twice (2,279 repeats in the first 50,000). Schedules are left out (their drafting is a template of its own), and synthetic records carry no before and after files, to keep the file at 107 MB; `eval/verify.py` and `eval/run.py` don't read them. The paraphrased half waits for T26's 70B model and goes to its own file, for E7. The file stays local: it carries Constitution text.
 
 **T22 is blocked on access.** legislation.gov.uk's AWS WAF answers every scripted request with a challenge (HTTP 202, `x-amzn-waf-action: challenge`, no body), including `robots.txt` and including requests identified as its fair-use policy asks. That policy also sends large one-off downloads to the bulk datasets on research.legislation.gov.uk, which answer 401 without a login. Five requests were made, none got data, and nothing worked around the challenge. `ingest/uk.py` (cached, one request a second, identified) is written and untested; M2.md's "Needs you" has the request for bulk access.
+
+## 2026-11-30 (late): E8, the verifier against corrupted operations
+
+**Two checks against the amending text,** added to `eval/verify.py` because a wrong word or a missing edit leaves no mark on the law's structure:
+
+- **the words are the text's:** every word an operation writes or looks for (old, new, anchor, text, block, to, label) is a run of the amending text's words;
+- **nothing asked is left out:** each quotation in the text is in some operation, and there are at least as many operations as instructions ("shall be omitted", "substituted", "inserted", "added", "re-lettered").
+
+And one rule now shared with the executor (`ops.owned`): a proviso's or an Explanation's own list, printed after it at its depth, goes with it. The executor already removed and replaced such a list with its provision; the verifier now reads it as part of the target and as a list of its own, not more of the clauses before it.
+
+**E8.** Each correct output is corrupted three ways: a wrong target (another provision of the law shown, where the operation still applies and gives a different law if one does; one giving the same law, as the same words found in the whole section, isn't a mistake), wrong words (one word of what an operation writes swapped for another from the law), and a missing edit (one operation dropped). `uv run eval/verify.py --e8 FILES` and `--e8 --limit 5000 out/examples/synthetic.jsonl`:
+
+| Mistake | Checked outputs (silver, M0's exact ones) | Synthetic outputs |
+|---|---|---|
+| Wrong target | 84 of 87 (97%) | 4,986 of 5,000 (99.7%) |
+| Wrong words | 76 of 76 | 3,407 of 3,407 |
+| Missing edit | 87 of 87 | 5,000 of 5,000 |
+| **Recall** | **98.8%** | **99.9%** |
+| False alarms on the correct outputs | 0 of 87 | 0 of 5,000 |
+
+E8's target (recall of at least 95%, false alarms of 5% or less) is met on both. The executor alone catches 27 of the checked wrong targets and 2,601 of the synthetic ones, where the operation doesn't apply at its new target; everything else is the invariants. The 3 wrong targets missed moved an edit to another provision the same text also cites. Before the text checks, recall was 77%, 0% and 92% on the three kinds (wrong words leave no structural trace at all).
+
+Two limits. The corruptions are mistakes made on purpose, one at a time; a model's own mistakes, from T26 and T27, are the real test. And the text checks assume drafting that quotes what it inserts, as Indian Acts do: a model that rewrites a whole provision (E4's rewrite mode) fails "the words are the text's" by design.
+
+**The verifier on every item now** flags 2 of the 49 unchecked, both real errors (the 2019 Arbitration Act's s.2, a stray quote in clause (ca); its s.14, an Eighth Schedule whose list goes from (ix) to (ii)), and none of the 91 checked. The IBC's 2018 Act s.3 and s.22, flagged this morning, were the parse's shape: an Explanation's or a proviso's own list laid out beside it, which the shared rule now reads as its own.
+

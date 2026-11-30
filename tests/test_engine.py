@@ -394,7 +394,7 @@ def test_the_verifier_flags_what_breaks_an_invariant():
     text = "In article 15, in clause (2), in sub-clause (a), for the word “shops”, the word “markets” shall be substituted."
     good = {"op": "SUBSTITUTE_WORDS", "target": "art.15(2)(a)", "old": "shops", "new": "markets"}
     assert problems(F, text, [good]) == []
-    assert "not cited" in problems(F, text, [{**good, "target": "art.15(2)(b)", "old": "wells"}])[0]
+    assert any("not cited" in p for p in problems(F, text, [{**good, "target": "art.15(2)(b)", "old": "wells"}]))
     assert "unpaired quotes" in problems(F, text, [{**good, "new": "“markets"}])[0]
     early = {"op": "INSERT_NODE", "target": "art.15(1)", "position": "before", "block": "(2A) Nothing here."}
     assert "labels out of sequence" in problems(F, "In article 15, before clause (1), insert ...", [early])[0]
@@ -403,6 +403,29 @@ def test_the_verifier_flags_what_breaks_an_invariant():
     path = "part-iii/article-015.md"
     assert moved(F, after, path, 4, 5) == [f"{path} lines 3-3 changed outside the target"]  # (2)(a) is lines 4 to 5
     assert problems({}, "In section 9, ...", [good])[0].startswith("doesn't apply")
+    assert problems(F, text, [{**good, "new": "bazaars"}]) == ["the quotation '“markets”' is in no operation",
+                                                               "art.15(2)(a): its new isn't the amending text's"]
+    assert problems(F, text, []) == ["the quotation '“shops”' is in no operation",  # a missing edit
+                                     "the quotation '“markets”' is in no operation", "1 instructions, 0 operations"]
+    assert problems(F, "In article 15, clause (3) shall be omitted.", []) == ["1 instructions, 0 operations"]
+
+
+def test_e8_corrupts_a_correct_output_three_ways():
+    """M2.md T25's E8: a wrong target that changes the law, wrong words, and a missing edit."""
+    import random
+    from verify import corrupt
+    rng = random.Random(0)
+    good = [{"op": "SUBSTITUTE_WORDS", "target": "art.15(2)(a)", "old": "shops", "new": "markets"}]
+    right = apply(F, good)
+    wrong = corrupt(rng, F, good, "wrong target")
+    assert wrong[0]["target"] != good[0]["target"] and wrong[0]["new"] == "markets"
+    try:
+        assert apply(F, wrong) != right
+    except EditError:
+        pass  # or it doesn't apply at all
+    words = corrupt(rng, F, good, "wrong words")
+    assert words[0]["new"] != "markets" and words[0]["target"] == "art.15(2)(a)"
+    assert corrupt(rng, F, good, "missing edit") == []
 
 
 def test_the_input_shows_where_a_new_chapter_goes():

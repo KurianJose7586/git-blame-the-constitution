@@ -28,9 +28,12 @@ NAMED = re.compile(rf"(?<![\w-])(?i:(section|article)s?)\s+((?:\d+[A-Z]*(?:,\s*|
 FOLDER = re.compile(r"\b(?i:after|before)\s+(Chapter|Part)\s+([IVXL]+(?:-?[A-Z])?)\b(?:\s+of\s+Part\s+([IVXL]+[A-Z]?)\b)?")
 
 
+QUOTED = re.compile(r"“.*?(?:”|’’)|\"[^\"]*\"|(?<!\w)[‘'][^’']*[’'](?!\w)", re.S)  # ’’ closes “ too (the 2019
+# Arbitration Act's s.6); "debtor’s" closes nothing
+
+
 def unquote(text):
-    return re.sub(r"“.*?(?:”|’’)|\"[^\"]*\"|(?<!\w)[‘'][^’']*[’'](?!\w)", " ", text, flags=re.S)  # ’’ closes “ too
-    # (the 2019 Arbitration Act's s.6); "debtor’s" closes nothing
+    return QUOTED.sub(" ", text)
 
 
 def folders(text):
