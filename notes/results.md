@@ -459,3 +459,47 @@ Two limits. The corruptions are mistakes made on purpose, one at a time; a model
 
 **The verifier on every item now** flags 2 of the 49 unchecked, both real errors (the 2019 Arbitration Act's s.2, a stray quote in clause (ca); its s.14, an Eighth Schedule whose list goes from (ix) to (ii)), and none of the 91 checked. The IBC's 2018 Act s.3 and s.22, flagged this morning, were the parse's shape: an Explanation's or a proviso's own list laid out beside it, which the shared rule now reads as its own.
 
+## 2026-11-30 (evening): T22 by way of Lex, 9,501 UK examples rebuilt from the law now
+
+**The source.** Lex (i.AI, built with The National Archives' support) publishes a weekly bulk export of legislation.gov.uk's data under the Open Government Licence, with no login: every change record (2,610,939: which provision changed which, and how) and every section and Schedule as it reads now (1,934,924). The 29 Nov export is in `sources/uk/lex/` (2.0 GB, git-ignored; the manifest and file list beside it). It has no earlier versions of a provision, so T22's plan, diffing the versions before and after each change, can't be followed with it. It also has no sections at all for 1996 or 2000–2004, in this export or the three before it, though Lex's API serves them.
+
+**Built backwards.** `model/lex.py` takes a change that is the last on its provision (no change by another amending provision to it, or to what holds it or what it holds, in the same year or later), and the numbered provision of the amending section or Schedule paragraph it comes from, with the "(1) The X Act is amended as follows." that opens it. A UK reader (`read()`: 'for “X” substitute “Y”', 'after “A” insert “B”', "after subsection (2) insert—", "at the end insert—", the older "there is inserted", "in each of subsections (6A), (6B) and (7)") gives operations, which are kept only if:
+
+- they match the change records one for one, on the provision each names and of the kind it names ("words substituted": SUBSTITUTE_WORDS; "inserted": INSERT_NODE);
+- what each writes is in the section as it reads now, exactly once, where it writes it, and inserted provisions are laid out as the executor lays them out;
+- undoing them gives a before-text that they reapply to, giving the after-text again.
+
+So the after-text and the records are official and checked; the before-text is rebuilt, and never compared with an official one. Only word changes and insertions can be undone: an omitted or substituted provision's old text is in neither the instruction nor the law now.
+
+`uv run --with pyarrow model/lex.py sources/uk/lex out/examples/uk.jsonl` (a minute):
+
+| Amending provisions with a change that can be undone (whole sections or paragraphs where the row says so) | |
+|---|---|
+| Kept | 9,501 |
+| Hold a change that can't be undone (an omission, repeal or substitution of a provision; not the last change; another Act's) | 31,630 |
+| An instruction the reader doesn't know (a new section inserted, "for the words from ... to ...", "in each place", "that subsection") | 11,717 |
+| The amended section isn't in Lex's export (mostly 1996 and 2000–2004) | 9,688 |
+| A Schedule paragraph not placed (below; whole paragraphs) | 4,759 |
+| The amending section or Schedule isn't in Lex's export (whole sections) | 4,325 |
+| The words aren't where the instruction puts them (a change not yet applied in the text, an "and" moved, Lex's text) | 2,745 |
+| Operations and records differ | 883 |
+| Another provision of the same amending section changes the same words | 728 |
+| The amended section's layout not read, or printed twice (both versions of a provision) | 429 |
+| A quotation mark lost in Lex's text | 86 |
+| Undone, but don't reapply to the same text | 3 |
+
+| The 9,501 examples | |
+|---|---|
+| Operations | 11,342: SUBSTITUTE_WORDS 5,636, INSERT_NODE 3,184, INSERT_WORDS 2,397, ADD_AT_END 125 |
+| Operations per example | 1: 8,103; 2: 1,092; 3 or more: 306 |
+| Amended Acts | 793 (UK Public General Acts 8,744 examples, Scottish 383, Northern Ireland 173, Church Measures 105, Welsh 96) |
+| Amending Acts and instruments | 1,014, 1988–2026; 5,943 of the examples from Schedule paragraphs, 1,722 from statutory instruments |
+| Input length | median 2,614 characters, longest 29,502 |
+| The regex baseline (Indian drafting) on them | exact 0%: it reads "shall be substituted", and UK drafting says "substitute" |
+
+**The verifier** (`eval/verify.py`) flags 122 of the 9,501 (1.3%). Two of its rules were wrong for UK drafting and now aren't, with the Indian items unchanged (0 of 91 checked, 2 of 49 unchecked flagged; E8 98.8% and no false alarm): a quotation that names where ("in the definition of “the court”", "the expression “X”") isn't an edit, and UK numbering puts (1ZA) before (1A) and (za) before (a). What's left is mostly its reading of quotation marks nested in a quoted block, and "(aa)" inserted before "(a)", which older Acts did; the faults in Lex's text it found (a provision printed twice, a lost quotation mark) are now refused by `model/lex.py`.
+
+**Lex's text, and Schedules.** Lex joins every XML text node with a space and drops the quotation marks around a quoted block, printing an inserted "(2A)" at the instruction's own depth; `grouped()` ends a block at the stray " ;" or " ." where the closing quote was, or where the instructions' labels go on, and restores the quotes in the input. It prints a Schedule's paragraphs and sub-paragraphs at one depth, both as "N)"; `paragraphs()` tells them apart by their numbering (a paragraph's sub-paragraphs start again at 1), and where sub-paragraph k + 1 could be paragraph p + 1, by whether a record cites it or it names a section. A wrong guess fails the checks against the records and is lost, not kept.
+
+**Against T22's target** (20,000 examples the executor reproduces), 9,501. What would add more: the missing years from Lex's API or its team (up to 14,013 units are blocked on them, though most would then hit the other filters); new sections inserted (about 1,300 units); and, for the 31,630 units with omissions and substitutions, legislation.gov.uk's own point-in-time versions, which the request of 30 Nov asks for. When they come, a sample of these examples measures how often the rebuilt before-text is right. The file stays local (`out/` is git-ignored).
+

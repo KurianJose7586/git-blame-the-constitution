@@ -78,7 +78,8 @@ def moved(before, after, path, first, end):
 
 def key(label, roman):
     base = max((r for r in ROMANS if label.startswith(r)), key=len, default="") if roman else ""
-    if m := re.fullmatch(r"(\d+)([A-Z]*)", label):
+    label = re.sub(r"^(\d*)Z(?=[A-Z])|^z(?=[a-z])", lambda m: f"{m[1] or ''}@" if m[0] != "z" else "`", label)
+    if m := re.fullmatch(r"(\d+)([A-Z@]*)", label):  # UK numbering: (1ZA) comes before (1A), (za) before (a)
         return int(m[1]), m[2]
     return (ROMANS.index(base), label[len(base):]) if base else (ord(label[0].lower()), label[1:])
 
@@ -110,7 +111,11 @@ def unpaired(text):
 def problems(files, text, ops):
     out, said = [], run_of(text)
     written = [run_of(op[k]) for op in ops if isinstance(op, dict) for k in FIELDS if isinstance(op.get(k), str)]
-    for q in QUOTED.findall(text):  # a missing edit leaves its quotation unused
+    for m in QUOTED.finditer(text):  # a missing edit leaves its quotation unused; one that names where isn't an edit
+        q = m[0]
+        if re.search(r"(?:definitions?|meaning|entry|entries|heading)\s+(?:of|relating\s+to|for)\s*$|\b(?:the|expression)\s*$",
+                     text[:m.start()], re.I):  # "in the definition of “the court”", "before the “and”"
+            continue
         if words(q) and not any(run_of(q) in w for w in written):
             out.append(f"the quotation {' '.join(q.split())[:50]!r} is in no operation")
     asked = len(INSTRUCTION.findall(unquote(text)))  # each makes one operation or more

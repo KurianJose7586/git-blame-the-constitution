@@ -457,3 +457,36 @@ def test_synthetic_provisions_apply_and_read_back():
         got, misses = baseline(text)
         assert not misses and apply(law, got) == after, text
     assert len({op["op"] for *_, ops, _ in made for op in ops}) >= 6  # most of the eight
+
+
+def test_uk_examples_are_built_backwards_from_the_law_now():
+    """M2.md T22 by way of Lex: an amending provision's operations, matched to the change records and undone from
+    the section as it reads now, give the law before; one that doesn't fit the records or the text is refused."""
+    from lex import build, paragraphs, read, rows, section_file, units
+    amending = ("Section 7) **Amendments of the Widgets Act 1990**\n\n1) The Widgets Act 1990 is amended as follows. "
+                "\n2) In section 4 (licences)— \n\ta) in subsection (1), for “The Minister” substitute “The Secretary "
+                "of State”; \n\tb) after subsection (2) insert— \n\t2A) A licence may be varied. ; \n"
+                "\tc) in subsection (3), after “fee” insert “or charge” . \n3) Section 9 is repealed. ")
+    now = section_file("4", "Licences.", "Section 4) **Licences.**\n\n1) The Secretary of State may grant a licence. "
+                       "\n2) A licence lasts a year. \n2A) A licence may be varied. \n3) A fee or charge is payable. ")
+    (one, opening), (two, lines), (three, _) = units(rows(amending))
+    assert (one, two, three) == ("1", "2", "3") and lines[2][3] == ["(2A) A licence may be varied."]
+    assert [op["op"] for op in read(lines)] == ["SUBSTITUTE_WORDS", "INSERT_NODE", "INSERT_WORDS"]
+    records = [{"changed_provision": p, "type_of_effect": k} for p, k in
+               [("s. 4(1)", "words substituted"), ("s. 4(2A)", "inserted"), ("s. 4(3)", "words inserted")]]
+    got = build(("Amendments of the Widgets Act 1990", opening + lines), records, {"section-004.md": now})
+    assert got["before"]["section-004.md"] == ("# 4. Licences.\n\n- (1) The Minister may grant a licence.\n"
+                                                "- (2) A licence lasts a year.\n- (3) A fee is payable.\n")
+    assert "“(2A) A licence may be varied.”;" in got["input"] and got["after"] == {"section-004.md": now}
+    assert build(("", lines), records[:2], {"section-004.md": now}) == "operations and records differ"
+    later = now.replace("or charge", "or levy")  # a later change the records don't show
+    assert build(("", lines), records, {"section-004.md": later}) == "not where the instruction puts it"
+    assert read([(0, "3", "Section 9 is repealed.", None)]) is None
+    schedule = ("SCHEDULE 2 Amendments Section 7 \n4) The Widgets Act 1990 is amended as follows. \n5) \n1) Section 4 "
+                "is amended as follows. \n2) In subsection (3), after “fee” insert “or charge” . \n3) In subsection (1), "
+                "for “The Minister” substitute “The Secretary of State” . \n6) In section 5, omit “a” . ")
+    assert {k: [r[1] for r in v] for k, v in paragraphs(schedule).items()} == {"4": [None], "5": ["1", "2", "3"], "6": [None]}
+    two = "SCHEDULE 1 \n1) The Widgets Act 1990 is amended as follows. \n2) \n1) Section 4 ... \n2) In ... \n3) In subsection (4) ... "
+    assert len(paragraphs(two)["2"]) == 3  # "3)": sub-paragraph 3 of paragraph 2, or paragraph 3? It names no section
+    two = two.replace("In subsection (4)", "In section 5")
+    assert list(paragraphs(two)) == ["1", "2", "3"] and len(paragraphs(two, {("2", "3")})["2"]) == 3  # unless cited
