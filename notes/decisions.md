@@ -203,3 +203,12 @@ API Setu's consumer sign-up (Partners portal, "Organization set-up") requires an
 - **Silver and unchecked examples are written to separate files.**
 - **M2.md's decisions 3 to 6 are revised** as the audit proposed (2.1 to 2.4): the gate's "non-formulaic" is the readers' blind label, not the baseline's failure; everything is scored on the law it produces; the baseline's commit is frozen with IndiaAmend-200; silver needs the provision in force at the check. They're the plan's defaults until you change them.
 - **`model/build-replays.py` makes `out/` from `sources/`,** and `notes/sources.sha256` pins the sources. `sources/` itself still has one copy, on this laptop.
+
+## 2026-12-02: T20's sources and replays
+
+- **New kinds of source, kept local:** archive.org's mirror of the e-Gazette (Public Resource's `gazetteofindia` collection) and Wayback Machine copies of government files whose live links are gone, alongside the regulators, High Courts, PRS and WIPO Lex already used. Each was downloaded with your approval.
+- **The Legislative Department's retyped "accessible versions" of the 80th to 89th Amendments aren't used as the Acts' text:** they carry typos the Gazette doesn't. A Gazette copy comes first, from archive.org's mirror or the e-Gazette by hand; `model/t20-constitution.sh` skips an Act that has only a retyped copy.
+- **archive.org's "text" copies of 2000–2002 Gazettes are scans with an OCR layer** ("April, 19%"), so they are transcribed from the page images like any scan, the OCR layer serving as one more reading to check against.
+- **A Gazette's typesetting is normalised, its words are not:** "243.ZQ." is written "243ZQ."; the 97th's "memebrs" and "conterminous" stay.
+- **Any consolidation with India Code's footnotes gives a silver history:** `engine/rebuild.py --act NAME DATE TEXT OUT URL`. An amending Act is checked against the history before it plus its own commits only, so instruments that commence between its first and last commits don't count against it.
+- **The baseline isn't changed for what T20's Acts show** (M2.md decision 5): they're the held-out Acts IndiaAmend-200 is drawn from. Two fixes that change no reading went in: `list_kind` no longer crashes on a two-letter label after a one-letter one (the 100th), and the parser finds "Be it enacted" and "It is hereby enacted" as well as "BE it enacted" (UIDAI's Aadhaar Act; the NI Act, 1881).

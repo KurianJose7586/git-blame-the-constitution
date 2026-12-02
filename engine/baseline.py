@@ -132,7 +132,7 @@ def list_kind(line, last=None):
     return ("num" if label[0].isdigit()
             else "Roman" if ROMAN.match(label.lower()) and label.isupper()  # "(I) in clause (j)" holds "(A)"
             else "upper" if label.isupper()
-            else "roman" if ROMAN.match(label) and not (last and ord(label[0]) == ord(last) + 1 and len(label) == 1)
+            else "roman" if ROMAN.match(label) and not (last and len(label) == len(last) == 1 and ord(label) == ord(last) + 1)
             else "alpha")
 
 

@@ -397,7 +397,8 @@ def parse(pages, act=False):
     The trail is every line of the document in order: (path, line number, source with markers as tokens), with
     path None and a label for what has no file (omitted articles, sub-headings). engine/rebuild.py reads it."""
     stream, notes, unpaired = [], {}, []
-    start = next(i for i, text in enumerate(pages) if ("BE it enacted" if act else "WE, THE PEOPLE OF INDIA") in text)
+    start = next(i for i, text in enumerate(pages)  # "Be it enacted" in UIDAI's Aadhaar Act; "It is hereby
+                 if re.search(r"(?i)BE it enacted|hereby enacted" if act else "WE, THE PEOPLE OF INDIA", text))  # enacted", 1881
     if act and start and not re.search(r"(?m)^\s*An Act\b", pages[start]):  # the long title ends the page before
         start -= 1
     for i in range(start, len(pages)):

@@ -503,3 +503,61 @@ So the after-text and the records are official and checked; the before-text is r
 
 **Against T22's target** (20,000 examples the executor reproduces), 9,501. What would add more: the missing years from Lex's API or its team (up to 14,013 units are blocked on them, though most would then hit the other filters); new sections inserted (about 1,300 units); and, for the 31,630 units with omissions and substitutions, legislation.gov.uk's own point-in-time versions, which the request of 30 Nov asks for. When they come, a sample of these examples measures how often the rebuilt before-text is right. The file stays local (`out/` is git-ignored).
 
+## 2026-12-02: T20, the baseline on 25 held-out amending Acts
+
+**Sources** (`sources/`, not committed; URLs in each folder's `SOURCES.txt`, hashes in `notes/sources.sha256`), downloaded with your approval on 2 Dec: 22 Constitution amendment Acts since 2000 (the Legislative Department's CDN, PRS, NCST, and archive.org's mirror of the e-Gazette), then Gazette copies of the 80th, 81st, 83rd, 84th, 88th, 89th and 91st from the same mirror; and for six statutory pairs the amending Acts (PRS, IBBI, MCA, UIDAI and MeitY copies, the last three through the Wayback Machine) with India Code's consolidated texts as WIPO Lex, UIDAI and the Tripura High Court hold them. Fifteen Constitution amendments are scans (the mirror's "text" copies of 2000–2002 are scans with an OCR layer that reads "19%" for "1996") and were transcribed from their page images, each word checked against Tesseract's reading and any OCR layer (`sources/constitution/amendment-NNN.transcribed.txt`; what each kept as printed, and the two or three marks a reader was unsure of, are on its first line). None of these Acts had been read while writing the baseline's rules.
+
+**How.** Each amending Act is replayed by the baseline and the executor on its law as it stood just before, and checked against the law just after, with `model/examples.py`: a provision **matches** when its operations applied and the files they changed have no new difference from the check (silver, decision 6).
+
+- *Constitution:* the silver history (21 Nov) gives both sides: before the Act's first commit, and that tree plus the Act's own commits (`model/t20-constitution.sh`, `model/t20-replay.sh`).
+- *Companies, NI and Aadhaar Acts:* histories rebuilt the same way from a consolidation's footnotes (`engine/rebuild.py --act`, new), each Act checked against its own commits only. Commits sit at in-force dates, so other instruments fall between an Act's first and last (85 for the Companies (Amendment) Act, 2017); they're left out. Aadhaar's base is the 2016 Act as gazetted, its Part II only (Parts III and IV amend the Telegraph Act and the PMLA).
+- *Competition Act:* between two of India Code's consolidations on WIPO Lex, "Last Updated: 22-7-2022" and the text after Act 9 of 2023.
+
+| Amending Act | Amending provisions | Understood (coverage) | Applied in full | **Match (accuracy)** |
+|---|---|---|---|---|
+| Constitution, 80th (2000) | 3 | 1 | 0 | 0 |
+| 81st (2000) | 1 | 1 | 1 | 1 |
+| 83rd (2000) | 1 | 1 | 1 | 1 |
+| 84th (2001) | 6 | 2 | 2 | 2 |
+| 88th (2003) | 3 | 3 | 3 | 1 |
+| 89th (2003) | 2 | 2 | 1 | 0 |
+| 90th (2003) | 1 | 1 | 1 | 0 |
+| 91st (2003) | 4 | 3 | 3 | 2 |
+| 92nd (2003) | 1 | 0 | 0 | 0 |
+| 94th (2006) | 1 | 1 | 1 | 1 |
+| 96th (2011) | 1 | 1 | 1 | 1 |
+| 97th (2011) | 3 | 3 | 2 | 2 |
+| 98th (2012) | 1 | 1 | 1 | 0 |
+| 100th (2015) | 1 | 0 | 0 | 0 |
+| 101st (2016) | 16 | 13 | 9 | 6 |
+| 102nd (2018) | 4 | 4 | 3 | 0 |
+| 104th (2019) | 1 | 1 | 1 | 1 |
+| 105th (2021) | 3 | 3 | 2 | 2 |
+| 106th (2023) | 4 | 4 | 4 | 0 |
+| *Constitution, 19 Acts* | *57* | *45* | *36* | *20* |
+| Competition (Amendment) Act, 2023 | 44 | 40 | 29 | 25 |
+| Companies (Amendment) Act, 2017 | 91 | 81 | 40 | 33 |
+| Companies (Amendment) Act, 2019 | 42 | 37 | 25 | 12 |
+| Companies (Amendment) Act, 2020 | 65 | 64 | 28 | 23 |
+| Aadhaar and Other Laws (Amendment) Act, 2019, Part II | 23 | 23 | 20 | 15 |
+| Negotiable Instruments (Amendment) Act, 2015 | 3 | 2 | 1 | 1 |
+| **25 Acts** | **325** | **292 (90%)** | **179 (55%)** | **129 (40%)** |
+| Motor Vehicles (Amendment) Act, 2019 (coverage only: no consolidation found) | 91 | 75 (82%) | | |
+
+Six provisions that amend nothing (definitions, transitional provisions, a power to remove difficulties, a saving) are left out of the counts. "Understood" is the M1 measure: operations produced and no instruction missed.
+
+**What it says about E2.** Held out, the baseline understands nine provisions in ten, as M1's 51–93% suggested, but only four in ten come out right. The difference is the pool T21's hard half is drawn from: 196 provisions that don't match, against M2.md's need of 100. Not all of them are the baseline's fault, so 40% is a floor on its accuracy, and every hard item still has to be checked:
+
+- **Where the check is wrong, not the replay.** The Act's words win (21 Nov): the 106th inserts "the number of seats reserved for women" in art. 239AA(2)(bc), and the Legislative Department's text says "numbers"; the 98th's art. 371J(2)(a) has "seats in educational", the text "seats educational". A silver placeholder stands where a footnote doesn't quote what a later Act replaced: art. 366(26C), which the 102nd inserted and the 105th substituted; arts. 81, 82 and 170 as the 84th left them; the Tenth Schedule's para. 3, which the 91st omitted; art. 269 before the 80th. The 88th's entry 92C in List I, which the 101st later omitted, isn't in the silver history at all.
+- **Applied, and wrong.** "After article 338A of the Constitution, the following article shall be inserted" opens with "After", with no "In article ..." before it; the baseline reads it as ADD_AT_END inside art. 338A, so the new article lands in its neighbour's file without an error. Eight times: 88th s. 2 (268A), 89th s. 3 (338A), 91st s. 4 (361B), 102nd ss. 3–4, 106th ss. 3–5. "In Part IV ..., after article 43A" (97th s. 3) is read right.
+- **The executor refused, about 180 operations:** words or provisions not found (92) and no such target (79), split between rebuilt bases with placeholders and targets the baseline misread; operations with no file at all, where an instruction doesn't name its section ("wherever they occur in the principal Act", a list whose context is lost); labels printed twice (the Seventh Schedule's entries 54 and 62 in the 101st's base, s. 53(2) of the Aadhaar Act as gazetted).
+- **Instructions the baseline didn't read, about 370 lines:** mostly "for the portion beginning with ... and ending with ...", provisos named by ordinal, "(ii) for the words ..., the following shall be substituted, namely:—" (84th ss. 3–5), a substitution "deemed to have been substituted with effect from" a date (80th s. 3), an omission whose section has sub-sections, "(1) Article 272 ... shall be omitted" (80th s. 4), and the 100th's lists of enclaves added to the First Schedule (36 misses in one provision).
+
+**Not replayed:**
+
+- **82nd and 85th to 87th:** only the Legislative Department's retyped "accessible versions" (Word, 2023) were found, with typos ("ccordance", "takes place" twice), so they aren't the Acts' words. The e-Gazette by hand would give them.
+- **IT (Amendment) Act, 2008:** MeitY's copy is a 20-page scan, so it needs a transcription first; the IT Act's history (from WIPO Lex's 2023 text) is built.
+- 93rd and 103rd: M0's, in-sample. 95th: not in the silver history, so nothing to check it against. 99th: struck down.
+
+**Against T20's target** (20 Acts with coverage and accuracy, differences explained or listed): met on count, 25 Acts; differences listed by kind above, not yet one by one. T21 reads each hard item it draws, which explains the ones it uses. `out/t20/` stays local.
+

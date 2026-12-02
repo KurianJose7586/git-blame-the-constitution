@@ -371,19 +371,27 @@ def rebuild(files, provenance, trail, official, act="The Constitution of India",
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    # An Act's (M2.md T20): uv run engine/rebuild.py --act "The Competition Act, 2002" 2003-01-13 law.txt out.yaml URL
+    act = sys.argv[1] == "--act" and sys.argv[2:4]
+    args = sys.argv[4:] if act else sys.argv[1:]
+    if len(args) != (3 if act else 2):
         sys.exit(__doc__)
-    pages = re.split(r"\f|\n?=====PAGE \d+=====\n", Path(sys.argv[1]).read_text(encoding="utf-8"))
-    files, provenance, _, trail = C.parse(pages)
-    gold = yaml.safe_load((ROOT / "history" / "constitution.yaml").read_text(encoding="utf-8"))
-    amendments, report = rebuild(files, provenance, trail, gold["official"])
-    history = {"law": "constitution", "title": "The Constitution of India", "official": gold["official"],
+    pages = re.split(r"\f|\n?=====PAGE \d+=====\n", Path(args[0]).read_text(encoding="utf-8"))
+    files, provenance, _, trail = C.parse(pages, act=bool(act))
+    if act:
+        official, day = args[2], date.fromisoformat(act[1])
+        amendments, report = rebuild(files, provenance, trail, official, act[0], day, day)
+    else:
+        official = yaml.safe_load((ROOT / "history" / "constitution.yaml").read_text(encoding="utf-8"))["official"]
+        amendments, report = rebuild(files, provenance, trail, official)
+    history = {"law": Path(args[1]).stem if act else "constitution", "title": act[0] if act else
+               "The Constitution of India", "official": official,
                "note": "Silver: rebuilt from the consolidated text's footnotes by engine/rebuild.py. Commits are "
                        "placed at in-force dates; text in square brackets stands in for words no footnote quotes.",
                "amendments": amendments}
     yaml.add_representer(str, lambda d, v: d.represent_scalar(  # files as readable blocks
         "tag:yaml.org,2002:str", v, style="|" if "\n" in v else None), Dumper=yaml.SafeDumper)
-    out = Path(sys.argv[2])
+    out = Path(args[1])
     out.write_text(yaml.safe_dump(history, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8", newline="\n")
     out.with_suffix(".report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8",
                                                newline="\n")
