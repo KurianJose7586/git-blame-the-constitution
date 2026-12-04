@@ -233,6 +233,7 @@ if __name__ == "__main__":
         print("\n  ".join(["margin notes with no place:"] + lost) if lost else "every margin note placed")
     else:
         texts = pages(args[0])
+    texts = [text.replace("IndiaCode", "") for text in texts]  # India Code stamps every page it serves, mid-line too
     with open(args[1], "w", encoding="utf-8", newline="\n") as f:
         f.write(PAGE_BREAK.join(texts))
     missing = scanned(texts)

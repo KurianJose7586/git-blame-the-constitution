@@ -140,9 +140,10 @@ def check(start, files, touched, path):
             "new_differences": new, "differ": after["differ"]}
 
 
-def replay(base, steps, kept=None):
+def replay(base, steps, kept=None, labels=None):
     """The law after each step, and a report; `kept`, a list, gets each provision with the law before and after it
-    (model/examples.py)."""
+    (model/examples.py). `labels`, {(act, section): ops}, stands in for the baseline where it has an entry
+    (eval/indiaamend.py's gold)."""
     start = load(base)
     files, report, touched = dict(start), {"amendments": [], "checks": []}, set()
     for step in steps:
@@ -159,7 +160,7 @@ def replay(base, steps, kept=None):
         for number, heading, text in provisions(Path(step).read_text(encoding="utf-8")):
             if only and only not in " ".join(text.split()):
                 continue
-            ops, misses = baseline(text)
+            ops, misses = (labels[act, number], []) if labels and (act, number) in labels else baseline(text)
             touched |= {m[1] for op in ops if (m := FILE_ID.match(op["target"]))}
             touched |= {f"s.{n}" for n in re.findall(r"section (\d+[A-Z]*)", heading)}
             errors, before = [], files

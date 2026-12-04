@@ -561,3 +561,150 @@ Six provisions that amend nothing (definitions, transitional provisions, a power
 
 **Against T20's target** (20 Acts with coverage and accuracy, differences explained or listed): met on count, 25 Acts; differences listed by kind above, not yet one by one. T21 reads each hard item it draws, which explains the ones it uses. `out/t20/` stays local.
 
+
+## 2026-12-04: T21's first labelling pass, 37 hard against a target of 100
+
+**How.** `eval/indiaamend.py` replays T20's 24 checked Acts with hand-drafted gold standing in for the baseline, and judges each provision against its check (decisions, 4 Dec). Of the 202 provisions the baseline doesn't match, 82 can't be gold as their bases stand (71 show a placeholder, 8 a consolidation's footnote marker, 3 a section that is only its heading); the other 120 were labelled, in four batches by Act, each label checked by the executor against the check.
+
+| | Provisions | Hard | Formulaic | Excluded |
+|---|---|---|---|---|
+| Baseline doesn't match, labelled | 120 | 37 | 13 | 70 |
+| Baseline matches | 129 | | 94 | 35 (a placeholder in the law shown) |
+| Shown a broken base, not labelled | 82 | | | 82 |
+| **All** | **331** | **37** | **107** | **187** |
+
+Of the 120 labelled, 4 amend nothing and 66 are defects of the base (twice, of the check), not the baseline's: the formulaic half is full, the hard half is 63 short. Thirteen the baseline gets right after all: the check was wrong (the 106th's "numbers"; a consolidation's "his appointments as valuer"; nine typos in the Companies Act's s.241).
+
+**The base defects, by cause.** Most are fixable, and they cluster:
+
+- **Companies Act ss.138–188 are missing before the 2019 Act** (40 provisions). India Code prints s.137(3) as "shall be 6[shall be liable to a penalty of ..." and never closes the bracket; the parser's bracket matching runs it to a stray "]" 51 sections on, and undoing that footnote deletes everything between. s.132(4)–(15) goes the same way (2).
+- **The Companies (Amendment) Act, 2020's base is the law before 15 Nov 2016:** three "ibid." footnotes credited to Act 29 of 2020 put its first commit in 2016, so every section the 2017 and 2019 Acts changed is out of date in it. This also puts T20's 2020 figures in doubt.
+- **Clauses or sections glued together by the parser** (12): Competition's Chapter VIIIA (ss. 53A–53U, behind "1[CHAPTER VIIIA" and "253N."), clauses after an omitted one (ss. 51, 63), a page number before "(d)" (s.27); Aadhaar's s.54 inside s.53 ("regulations—(1)" with no full stop); Companies s.248; the Constitution's art. 371-I inside 371H.
+- **Not fixable from footnotes** (a dozen): sections the consolidation prints only as "[Omitted.]", a footnote that misquotes the old words, art. 268A and art. 366(26C) whose text no footnote quotes.
+
+**Against T21's target:** not met. 37 hard and 107 formulaic, with the readers not yet engaged and nothing frozen. Fixing the bracket matching, the "ibid." attribution and the parser's glue would bring back about 60 provisions for labelling; at this pass's rate (37 hard of 50 usable) that is about 40 more hard, so about 80, still short of 100 without more Acts (the 82nd and 85th–87th from the e-Gazette, the IT (Amendment) Act, 2008 once transcribed). The executor also named a new Part's articles as sections (the 97th's Part IXB); fixed.
+
+
+## 2026-12-04: T20 again, on mended bases
+
+**How.** With the parser's bracket matching, its glue and the "ibid." attribution mended (decisions, 4 Dec), the Constitution's silver history and the five statutory bases were rebuilt and every Act replayed, as on 2 Dec. The baseline is unchanged; only the laws before and the checks moved.
+
+| Amending Act | Amending provisions | Understood (coverage) | Applied in full | **Match (accuracy)** | Match, 2 Dec |
+|---|---|---|---|---|---|
+| Constitution, 19 Acts (the 101st: 10 applied, 7 match) | 57 | 45 | 37 | 21 | 20 |
+| Competition (Amendment) Act, 2023 | 44 | 40 | 33 | 30 | 25 |
+| Companies (Amendment) Act, 2017 | 91 | 81 | 55 | 45 | 33 |
+| Companies (Amendment) Act, 2019 | 42 | 37 | 30 | 16 | 12 |
+| Companies (Amendment) Act, 2020 | 65 | 64 | 43 | 38 | 23 |
+| Aadhaar and Other Laws (Amendment) Act, 2019, Part II | 23 | 23 | 22 | 17 | 15 |
+| Negotiable Instruments (Amendment) Act, 2015 | 3 | 2 | 1 | 1 | 1 |
+| **25 Acts** | **325** | **292 (90%)** | **221 (68%)** | **168 (52%)** | 129 (40%) |
+
+Coverage can't move: it reads the Act alone. Accuracy rises from 40% to 52% because 39 more provisions now find in the law before the text they amend: the Companies Act's ss.138–188 and s.132 (the bracket), the 2020 Act's base as it stood in 2020, not 2016 (the "ibid."), Competition's Chapter VIIIA and Aadhaar's s.54 (the glue). 52% is still a floor: the defects left are the consolidations' own (s.132(3B)'s and s.379's lost "]"), silver placeholders, and the check's errors that T21 records as departures.
+
+**T21 again.** The 53 exclusions the mending explained are superseded (decisions, 4 Dec) and their provisions judged afresh; most now match with the baseline alone. Twelve more were labelled, the 98th's s.2 among them (art. 371J after 371-I, not inside art. 371): 8 hard, 4 excluded for defects of the consolidation no rule reads back (decisions, 4 Dec). Every provision on a usable base is now labelled.
+
+| | Provisions | Hard | Formulaic | Excluded |
+|---|---|---|---|---|
+| Baseline doesn't match, labelled | 80 | 44 | 13 | 23 (4 amend nothing, 13 base or check defects, 6 a placeholder in the law shown) |
+| Baseline matches | 168 | | 121 | 47 (a placeholder in the law shown) |
+| Baseline doesn't match, base unusable | 83 | | | 83 (77 a placeholder, 6 a consolidation's footnote marker) |
+| **All** | **331** | **44** | **134** | **153** |
+
+Hard rose from 37 to 44, not the 80 the first pass hoped: the provisions the mending brought back mostly match with the baseline alone, so they are formulaic. 13 of the 44 carry a departure, where the check is wrong and the gold keeps the Act's words; the readers check those first.
+
+**Against T21's target:** not met, and no usable provision is left. The formulaic half is full (134 for 100); the hard half is 56 short. At this pass's rate (44 hard of 80 labelled) that is about 100 more provisions the baseline misses on usable bases, several statutory Acts' worth. The 77 placeholders can't be mended from footnotes that don't quote the old words. The ways on: more Acts (the 82nd and 85th–87th from the e-Gazette, the IT (Amendment) Act, 2008 once transcribed, more statutory pairs), or M2.md's fallback for too few hard items, freezing the hard half at what exists and re-freezing as IndiaAmend-v2 in M3. Nothing frozen; the readers' sheets wait on the choice.
+
+## 2026-12-04: The IT (Amendment) Act, 2008, T20's 26th Act
+
+**How.** The Act transcribed from MeitY's scan of the Gazette, Parts I and II (ss.1–50); the IT Act's history rebuilt from WIPO's 2023 consolidation with three more things the parser reads; the law before it filled from the Act of 2000 as gazetted where the history only says "not quoted in the footnote", and its check is the history after the Act (decisions, 4 Dec). Then replayed as the others, and labelled.
+
+| Amending Act | Amending provisions | Understood (coverage) | Applied in full | **Match (accuracy)** |
+|---|---|---|---|---|
+| Information Technology (Amendment) Act, 2008, Parts I–II | 49 | 39 | 27 | 20 |
+| **26 Acts** | **374** | **331 (89%)** | **248 (66%)** | **188 (50%)** |
+
+Unfilled, the history's own base let 13 match and left 20 behind placeholders; filled, 20 match and 12 stay excluded, each because its check has a placeholder too (the Finance Act, 2017's and the Jan Vishwas Act's).
+
+**T21 with it.** Of the 17 provisions labelled, 6 are hard: two the baseline can't read ("substiuted"; a quoted block the Gazette never closes, s.77B), a proviso it must find again after omitting the one before it, words ending a clause ("after the word 'assured', the word 'and'"), sections 15 and 16 substituted together, and s.43's five changes, one of them a portion whose quoted end ("persons so affected") is not the law's ("person so affected"). Five are formulaic with a departure each, all the check's: an "electronic records", a "time, data", "white papers", and citations the Gazette prints in the margin set in the text. Six are excluded: four change a Chapter's heading, which contract 2 can't address; s.28's s.54 is in neither base nor check; s.84 already has the change.
+
+| | Provisions | Hard | Formulaic | Excluded |
+|---|---|---|---|---|
+| Baseline doesn't match, labelled | 97 | 50 | 18 | 29 (4 amend nothing, 4 a Chapter's heading, 15 base or check defects, 6 a placeholder in the law shown) |
+| Baseline matches | 188 | | 139 | 49 (a placeholder in the law shown) |
+| Baseline doesn't match, base unusable | 95 | | | 95 (89 a placeholder, 6 a consolidation's footnote marker) |
+| **All** | **380** | **50** | **157** | **173** |
+
+**Against T21's target:** 50 hard, 50 short; no usable provision is left unlabelled. A search of India Code's metadata found three statutory pairs with a printed text before and after and nothing else in between: the Motor Vehicles (Amendment) Act, 2019 (91 provisions, already read for coverage), the Waqf (Amendment) Act, 2025 (48 sections) and the Biological Diversity (Amendment) Act, 2023 (43 sections). Clean pairs gave Competition 14 hard of 44 provisions; at that rate the three would give about 55. Not downloaded yet.
+
+## 2026-12-04: Three Acts from India Code, T20's 27th to 29th, and 94 hard
+
+**How.** The Motor Vehicles (Amendment) Act, 2019, the Waqf (Amendment) Act, 2025 and the Biological Diversity (Amendment) Act, 2023 were each checked against India Code's text before and after (decisions, 4 Dec). Waqf is a direct pair. The other two are rebuilt histories, filled from a printed text before. All three were replayed like the others and labelled.
+
+| Amending Act | Amending provisions | Understood (coverage) | Applied in full | **Match (accuracy)** |
+|---|---|---|---|---|
+| Motor Vehicles (Amendment) Act, 2019 | 91 | 75 | 58 | 51 |
+| Waqf (Amendment) Act, 2025 | 47 | 41 | 34 | 29 |
+| Biological Diversity (Amendment) Act, 2023 | 42 | 35 | 30 | 22 |
+| **29 Acts** | **554** | **482 (87%)** | **370 (67%)** | **290 (52%)** |
+
+Filling matters here as it did for the IT Act. On the history's own base, 42 of the Motor Vehicles provisions match and 17 of the Biological Diversity ones; filled, 51 and 22.
+
+**T21 with them.** 63 provisions were labelled: 44 hard, 15 formulaic and 5 excluded.
+
+- **Motor Vehicles, 19 hard.** New sub-sections and sections that go where the baseline doesn't put them. A proviso it must find again after omitting the one before it. "Shall be renumbered as sub-section (1)" on a section that opens with one paragraph. s.215's block, cut where the Act's next section starts.
+- **Waqf, 13 hard.** Provisos renumbered by an insertion before them. An Explanation's proviso printed after it. A long penalty line. A section the Act names in its heading ("In section 6 of the principal Act,"). s.108B, placed after s.107 because the Act omits s.108A.
+- **Biological Diversity, 12 hard.** The preamble's portion "beginning with ... and ending with". Quoted blocks the baseline loses ("substiututed", "prinicpal", 36B opening on 36A's last line). A marginal heading substituted. A sub-section (1) that s.52 doesn't have, since it is one paragraph. "Substituted" where the words are inserted, wherever they occur. The first of two "heritage sites".
+
+8 of the 44 hard labels carry a departure, and all 15 formulaic ones do: they match the check except where the check is wrong. The check's errors are India Code's:
+
+- It corrects the Acts' misprints: "Commitee", "sustainble", "Pachayati", "Biodivesity".
+- It adds misprints of its own: "as may prescribed", "the the Bharatiya", "Aghkhani".
+- It adds "(14 of 2025)" after the Waqf Act's citations.
+- It keeps the provisos of the Waqf Act's s.4(6), s.67(4) and s.83(9), which the Act replaces.
+- It leaves the Biological Diversity Act's s.8(3) unchanged, though the Act substitutes it.
+
+The five exclusions: Motor Vehicles' old Chapters X and XI and Biological Diversity's Chapter II heading, which contract 2 can't address; and two Motor Vehicles provisions whose checks a 2026 Act made unverifiable (s.194E and s.194F placeholders; s.210A missing).
+
+| | Provisions | Hard | Formulaic | Excluded |
+|---|---|---|---|---|
+| Baseline doesn't match, labelled | 161 | 94 | 33 | 34 (4 amend nothing, 7 a Chapter's heading, 18 base defects, 5 the check can't verify) |
+| Baseline matches | 290 | | 237 | 53 (a placeholder in the law shown) |
+| Baseline doesn't match, base unusable | 109 | | | 109 (103 a placeholder, 6 a consolidation's footnote marker) |
+| **All** | **560** | **94** | **270** | **196** |
+
+**Against T21's target:** 94 hard, 6 short, and no usable provision is left unlabelled. The three Acts gave 44 against the 55 Competition's rate predicted. Every label replays, and the draw finds none to fix. The test suite passes (74). The two ways to 100 are those of 4 Dec:
+
+- Another Act or two. India Code's metadata showed no fourth clean pair.
+- M2.md's fallback: freeze the hard half at 94, say so, and re-freeze as IndiaAmend-v2 in M3.
+
+Nothing is frozen yet. The readers' sheets wait on that choice.
+
+## 2026-12-04: IndiaAmend-200 frozen, 94 hard and 100 formulaic
+
+**How.** The hard half is frozen at what exists (decisions, 4 Dec). `uv run eval/indiaamend.py` wrote 194 items to `out/indiaamend-200/items.jsonl`, and `eval/indiaamend-200.json` pins their IDs, strata, exclusions and hashes, and the baseline's commit (6f6a238). The set covers 29 Acts and 560 provisions, of which the baseline matches 290. Then `indiaamend.py pack` wrote the readers' sheets: 194 items, a seeded 19 for both readers.
+
+| Act | Hard | Formulaic |
+|---|---|---|
+| Motor Vehicles, 2019 | 19 | 19 |
+| Constitution, 19 Acts | 17 | 6 |
+| Competition, 2023 | 14 | 11 |
+| Waqf, 2025 | 13 | 13 |
+| Biological Diversity, 2023 | 12 | 9 |
+| Companies, 2017, 2019 and 2020 | 10 | 24 |
+| IT, 2008 | 6 | 10 |
+| Aadhaar, 2019 | 2 | 8 |
+| NI, 2015 | 1 | |
+| **29 Acts** | **94** | **100** |
+
+**The regex baseline's first row on it** (T24), from `uv run eval/run.py regex out/indiaamend-200/items.jsonl --by stratum`:
+
+| Stratum | Items | Exact | Words | Valid | Unintended | Edit F1 | Same |
+|---|---|---|---|---|---|---|---|
+| formulaic | 100 | 100% | 100% | 100% | 0% | 100% | 100% |
+| hard | 94 | 0% | 2% | 50% | 0% | 55% | 100% |
+| all | 194 | 52% | 53% | 76% | 0% | 74% | 100% |
+
+The strata define exact match: 100% on formulaic and 0% on hard. The other columns are what the row adds. On the hard half, half of the baseline's outputs are valid operations, and they find 55% of the gold edits (edit F1). In 2 hard items its operations differ from gold but still leave the right words. It changes nothing the gold doesn't (0% unintended).
+
+**Against T21's done-when:** every item reproduces the check's after-text, or carries a departure the readers check first. The two readers have not read it yet, and the manifest is not committed.

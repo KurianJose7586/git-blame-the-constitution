@@ -264,10 +264,14 @@ def events(provenance, trail):
 
 
 def when(group, notes):
-    """Where a group of changes goes in time: its in-force date, else its instrument's earliest, else its year."""
+    """Where a group of changes goes in time: its in-force date, else its instrument's earliest, else the date it
+    was issued ("Subs. by Notification No. S.O. 475(E) dated 1-7-1989"), else its year."""
     dated = [n["wef"] for n in notes if n["wef"]]
     if dated:
         return date.fromisoformat(min(dated))
+    issued = [m for n in notes if (m := re.search(r"\bdated\s+(\d{1,2})-(\d{1,2})-(\d{4})", n["text"]))]
+    if issued:
+        return min(date(int(m[3]), int(m[2]), int(m[1])) for m in issued)
     year = re.search(r"\b(1[89]\d\d|20\d\d)\b", group[0])
     return date(int(year[1]) if year else 1950, 1, 1)
 

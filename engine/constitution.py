@@ -17,11 +17,12 @@ The Schedules (tables and forms) come later.
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "ingest"))
 from footnotes import parse_all  # noqa: E402
-from ops import ORDINALS, follows, structure  # noqa: E402
+from ops import ORDINALS, ROMANS, follows, structure  # noqa: E402
 
 # Footnote markers become tokens, which survive line joining, so each can be traced to the lines it covers:
 # "1[" opens a bracket and its "]" closes it; "1* * *" marks an omission.
@@ -34,7 +35,7 @@ PART = re.compile(r"^PART\s+([IVXL]+[A-Z]?)$")
 SCHEDULE = re.compile(rf"^(?:\d+\s+)?(?:THE\s+)?(?:((?i:{'|'.join(ORDINALS)}))\s+)?SCHEDULE$")  # "16 THE SCHEDULE": an Act's only one
 ENTRY = re.compile(r"^(\d+[A-Z]*)(?:\.\s|\.?\s*\*)")  # a Schedule's paragraph or entry: "1. Interpretation.—", "18.* * *"
 CHAPTER = re.compile(r"^CHAPTER\s+([IVXL]+)\.\s*—\s*(.*)$")
-ACT_CHAPTER = re.compile(r"^CHAPTER\s+([IVXL]+[A-Z]?)$")
+ACT_CHAPTER = re.compile(r"^CHAPTER\s*([IVXL]+[A-Z]?)$")  # "CHAPTERVII" in WIPO's IT Act
 ENACTING = re.compile(r"^(?:An Act\b|WHEREAS|AND WHEREAS|Now,?\s+THEREFORE|BE it enacted)")
 ARTICLE = re.compile(r"^\[?(\d+)-?([A-Z]*)\.(?:\s|(?=[A-Z][a-z]))")  # "[232. Interpretation.—...]", "41.Provisions", "371-I."
 LABEL = re.compile(r"^\((\d+[A-Z]*|[a-z]{1,6}|[A-Z])\)(?=\s|\*|$|\()")  # "(f)* * *": an omitted clause
@@ -42,8 +43,9 @@ LABEL = re.compile(r"^\((\d+[A-Z]*|[a-z]{1,6}|[A-Z])\)(?=\s|\*|$|\()")  # "(f)* 
 # its sub-clause (a). Split after the first label, so each can be cited, as art.239AA(2)(a).
 DOUBLE = re.compile("^((?:[\x02\x04\x05][^\x03]*\x03)*\\(\\w{1,6}\\))\\s*(?=(?:[\x02\x04\x05][^\x03]*\x03)*\\(\\w{1,6}\\)(?:[\x02\x04\x05][^\x03]*\x03)*\\s)")
 HEAD_END = re.compile("\\.((?:[\x02\x04\x05][^\x03]*\x03|\\])*)\\s*(?:—|–+|-(?=\\s))")  # art. 330A ".-", arts. 124B, 124C ".––"
-DONE = re.compile(r"(?:[—:;.,*]|[;,]\s*(?:and|or))$")
+DONE = re.compile(r"(?:[—–:;.,*]|[;,]\s*(?:and|or))$")  # "–": WIPO's IT Act, "shall–" / "(a) ..."
 OMISSION = re.compile(r"\s*\*(?:\s*\*){2,}")
+COMMENCED = re.compile(r"\d{1,2}(?:st|nd|rd|th)?\b[^.]{0,25}\d{4},?\s+vide\b")  # "20-5-2009, vide S.O. No. 1242(E)"
 GONE = re.compile(r"\s*(?:\[[^\]]*\]\.?\s*)?(?:Rep\.|Repealed|Omitted)")  # an article or section with no text left
 
 
@@ -71,10 +73,17 @@ def done(text):
 
 # --- Pages ------------------------------------------------------------------------------------------------
 
-def clean(number, text):
-    """A page's body lines with markers as tokens, its footnotes {"page.marker": text}, and whether they paired."""
+def running(line):
+    """A line as a running head repeats it: page and section numbers out."""
+    return " ".join(re.sub(r"\[?Secs?\.\s*\d+[A-Z]*\]?|\d+", " ", line).split())
+
+
+def clean(number, text, heads=frozenset()):
+    """A page's body lines with markers as tokens, its footnotes {"page.marker": text}, and whether they paired.
+    `heads` are running heads to drop from the top: "4 The Aadhaar (Targeted Delivery of Financial and Other"."""
     lines = [line.rstrip() for line in text.split("\n")]
-    while lines and (not lines[0].strip() or HEADER.match(lines[0].strip())):
+    while lines and (not lines[0].strip() or HEADER.match(lines[0].strip()) or running(lines[0]) in heads
+                     or re.fullmatch(r"\[?Secs?\.\s*\d+[A-Z]*\]?", lines[0].strip())):
         lines.pop(0)
     while lines and (not lines[-1].strip() or re.fullmatch(r"\d+", lines[-1].strip())):
         lines.pop()
@@ -90,7 +99,7 @@ def clean(number, text):
         body = "\n".join(lines[:i])
         if notes and any(k[0] == "p" for k in notes):  # "3*[239A." is note 3's bracket and note "*": "*3[239A."
             body = re.sub(r"(?<![\d(])(\d{1,2})(\*+)\[", r"\2\1[", body)
-        body = notes and place(body, list(notes), number)
+        body = notes and place(body, list(notes), number, {k for k, v in notes.items() if COMMENCED.match(v)})
         if body:
             return body.split("\n"), {f"{number}.{k}": v for k, v in notes.items()}, True
         if notes and all(k[0] == "p" for k in notes):  # "* Paragraph 7 declared invalid ...", its marker on the
@@ -98,7 +107,7 @@ def clean(number, text):
     return lines, {}, not re.search(r"\d[\[*]|\uf02a", "\n".join(lines))  # paired if there was nothing to pair
 
 
-def place(body, keys, page, ordered=True):
+def place(body, keys, page, commenced=frozenset(), ordered=True):
     """The body with each footnote's marker, found in page order, as a token; None if one can't be found.
 
     Most markers open a bracket ("4[all or any ...]") or mark an omission ("1* * *", "1(2)* * *"). A few are bare
@@ -106,7 +115,7 @@ def place(body, keys, page, ordered=True):
     on article 31D). A note can serve two markers: "2(2)* * * *" and "2(3)* * * *". A table's columns can come out
     of page order, so if the markers aren't all found in order, each is looked for from the top.
     """
-    found, at = [], 0
+    found, at, glued = [], 0, {}
     for k in keys:
         if not k.isdigit():  # asterisk notes come in their own order: look from the top
             m = strong(k).search(body)
@@ -116,17 +125,24 @@ def place(body, keys, page, ordered=True):
             continue
         m = strong(k).search(body, at) or min(filter(None, (
             re.compile(rf"(?<=[A-Za-z.,;:)\]”’])(?<!s\.){k}(?=[\s,.;:])").search(body, at),
-            re.compile(rf"(?m)^{k}(?=\d+[A-Z]*(?:\.\s+\[|\s*\*))").search(body, at))), key=lambda m: m.start(), default=None)
-        # last resort, a note glued to a Schedule paragraph's number: "21. Autonomous districts" is note 2 on para. 1
-        m = m or re.compile(rf"(?m)^{k}(?=\d+\.\s)").search(body, at)
+            re.compile(rf"(?m)^\s*{k}(?=\d+-?[A-Z]*(?:\.\s+\[|\s*\*))").search(body, at))), key=lambda m: m.start(), default=None)
+        # last resort, a note glued to a Schedule paragraph's number: "21. Autonomous districts" is note 2 on para. 1;
+        # or an Act's commencement note on a section's: "553B. Appeal to Appellate Tribunal" is note 5 on s. 53B
+        m = m or re.compile(rf"(?m)^\s*{k}(?=\d+-?[A-Z]*\.\s)").search(body, at)
         if not m:
-            return place(body, keys, page, ordered=False) if ordered else None
+            return place(body, keys, page, commenced, ordered=False) if ordered else None
+        if not m[0].endswith("[") and (n := re.match(r"(\d+)-?[A-Z]+\.", body[m.end():])):
+            glued[k] = n[1]
+        if k in commenced:  # a commencement note marks sections, however the page numbers its other notes
+            glued[k] = r"\d+"
         found.append((m, k))
         at = m.end() if ordered else 0
     for m, k in sorted(found, key=lambda f: -f[0].start()):
         body = body[:m.start()] + token(m, f"{page}.{k}") + body[m.end():]
     for k in keys:
         body = strong(k).sub(lambda m: token(m, f"{page}.{k}"), body)
+    for k, n in glued.items():  # one commencement note on several: "153Q.", "153-S.", "153T.", "153U."; "153-O.", "153P."
+        body = re.sub(rf"(?m)^\s*{k}(?={n}-?[A-Z]+\.\s)", f"{POINT}{page}.{k}{END}", body)
     return body
 
 
@@ -134,8 +150,8 @@ def strong(k):
     """Note k's marker opening a bracket or marking an omission: "4[", "1* * *", "1(2)* * *".
 
     Notes "*", "**", ... are marked with runs of the glyph U+F02A."""
-    if k[0] == "p":
-        return re.compile(rf"(?<![\w*])\*{{{len(k) - 1}}}(?=\d{{1,2}}\[|[A-Za-z])")  # "*3[239A.", "of *Puducherry", "*four"
+    if k[0] == "p":  # "*3[239A.", "of *Puducherry", "*four", "at such place* as"
+        return re.compile(rf"(?<![\w*])\*{{{len(k) - 1}}}(?=\d{{1,2}}\[|[A-Za-z])|(?<=[a-z])\*{{{len(k) - 1}}}(?=[\s,.;:])")
     if k[0] == "*":
         return re.compile(rf"(?<!\uf02a)\uf02a{{{len(k)}}}(?!\uf02a)\[?")
     return re.compile(rf"(?<![\d(]){k}(?: ?\[|(?=\*|\(\w+\)\s*\*))")  # WIPO's copy of India Code: "2 [29A."
@@ -166,7 +182,10 @@ def brackets(stream, starts, never=frozenset()):
 
     A bracket can span articles ("Arts. 350A and 350B ins."), but the source also leaves a few open: "census.]]"
     closes two of three. Called again with those (`never`), it closes each where the article, Chapter or Part it
-    opened in ends; `starts` gives the stream index where each of those begins.
+    opened in ends; `starts` gives the stream index where each of those begins. One opened on words or a clause
+    ("shall be 6[shall be liable to ...", "1[(3A) Each division", the Companies Act's ss. 137(3) and 132) holds no
+    whole article, so it ends with its article too: else a stray "]" sections later closes it and its note covers
+    all between.
     """
     rank = {"article": 0, "chapter": 1, "part": 2}
     stack, out, stray, unclosed = [], [], 0, []
@@ -174,7 +193,7 @@ def brackets(stream, starts, never=frozenset()):
         # No bracket crosses a Part or a Schedule, so one still open there was never closed: drop it now, or a stray
         # "]" far on would close it and stretch its note over everything between.
         for entry in [e for e in stack if n in starts and (e[2] in never and e[1] <= rank[starts[n]]
-                                                           or starts[n] == "part")]:
+                                                           or starts[n] == "part" or e[3])]:
             stack.remove(entry)
             if entry[2] not in never:
                 unclosed.append(entry)
@@ -183,7 +202,10 @@ def brackets(stream, starts, never=frozenset()):
         pieces = re.split(r"(\x02[^\x03]*\x03|\[|\])", line)
         for k, piece in enumerate(pieces):
             if piece.startswith(OPEN) or piece == "[":
-                stack.append((piece[1:-1] if piece != "[" else None, rank.get(starts.get(n), 0), (n, k)))
+                after = flat("".join(pieces[k + 1:]))
+                inner = bool(after) and bool(flat("".join(pieces[:k])) or LABEL.match(after)
+                                             or after.startswith(("Provided", "Explanation")))
+                stack.append((piece[1:-1] if piece != "[" else None, rank.get(starts.get(n), 0), (n, k), inner))
             elif piece == "]" and stack:
                 fid = stack.pop()[0]
                 pieces[k] = f"{CLOSE}{fid}{END}" if fid else piece
@@ -197,9 +219,11 @@ def unstack(stream):
     """The oath forms print "solemnly affirm" on its own line under "swear in the name of God", as alternatives.
     Read in order it lands mid-sentence; put it beside them instead, as M0's RTI Act has it:
     "swear in the name of God / solemnly affirm". A label printed against its text, "(1)Where", "(a)the", gets its
-    space."""
+    space. A heading that lost its full stop, "54. Power of Authority to make regulations—(1)" (the Aadhaar Act as
+    gazetted), gets it back."""
     out = []
     for page, line in stream:
+        line = re.sub(r"^(\s*\d+-?[A-Z]*\.\s[^.—]{3,100}[a-z])—(?=\(1\))", r"\1.—", line)
         swear = out and re.search(r"swear\s+in\s+the\s+name\s+of\s+God", out[-1][1])
         if line.strip() == "solemnly affirm" and swear:
             prev = out[-1][1]
@@ -268,6 +292,12 @@ def segment(stream, act=False):
             starts[i] = "chapter"
             i = j
             continue
+        elif act and re.fullmatch(r"STATE AMENDMENTS?", text.strip()):  # India Code's note of a State's own
+            j = i + 1                                                     # amendment, to the next section: not law
+            while j < len(stream) and not (article_at(j) or ACT_CHAPTER.match(texts[j]) or SCHEDULE.match(texts[j])):
+                j += 1
+            i = j
+            continue
         elif article_at(i):
             last = key(ARTICLE.match(text))
             units.append(["article", last, [line]])
@@ -285,16 +315,28 @@ def segment(stream, act=False):
     return units, starts
 
 
+def later(label, last):
+    """Whether a label comes after another of its kind, any number between: "k" after "g", "5" after "3A"."""
+    if label in ROMANS and last in ROMANS:
+        return ROMANS.index(label) > ROMANS.index(last)
+    a, b = label.rstrip("ABCDEFGH"), last.rstrip("ABCDEFGH")
+    if a.isdigit() or b.isdigit():
+        return a.isdigit() and b.isdigit() and int(a) > int(b)
+    return label[0].islower() == last[0].islower() and label[0] > last[0]
+
+
 def provisions(lines):
-    """Wrapped lines joined into provisions: a new one starts with a label or proviso once the last is complete."""
-    out, seen = [], []
+    """Wrapped lines joined into provisions: a new one starts with a label or proviso once the last is complete.
+    After clauses omitted with no labels printed ("(g) ...", "1* * * * *", "(k) ..."), the next can skip theirs."""
+    out, seen, gap = [], [], False
     for line in lines:
         text = flat(line)
         if not text:
             continue
         m = LABEL.match(text)
         plausible = m and (m[1] in ("1", "a", "i", "A") or any(  # a first label, or one that can follow one seen
-            follows(m[1], last) for last in seen))
+            follows(m[1], last) or gap and later(m[1], last) for last in seen))
+        gap = bool(re.search(r"\*(?:\s*\*){2,}$", text))  # "2* * * * *", "within one year;4[or] 5* * *"
         starts = (plausible or m and text[m.end():].lstrip().startswith("*")  # "(2)* * *" stands
                   or text.startswith(("Provided", "Explanation")))
         if out and not (starts and done(out[-1])):
@@ -401,8 +443,10 @@ def parse(pages, act=False):
                  if re.search(r"(?i)BE it enacted|hereby enacted" if act else "WE, THE PEOPLE OF INDIA", text))  # enacted", 1881
     if act and start and not re.search(r"(?m)^\s*An Act\b", pages[start]):  # the long title ends the page before
         start -= 1
+    tops = Counter(running(s) for page in pages for s in [s for s in page.split("\n") if s.strip()][:3])
+    heads = {line for line, n in tops.items() if line and n >= max(3, len(pages) // 3)}
     for i in range(start, len(pages)):
-        body, page_notes, paired = clean(i + 1, pages[i])
+        body, page_notes, paired = clean(i + 1, pages[i], heads)
         stop = next((j for j, line in enumerate(body)  # the Appendices, or a Bill's statement after an Act
                      if re.fullmatch(r"APPENDIX\s+I|STATEMENT OF OBJECTS AND REASONS", flat(line))), None)
         if not paired and stop is None:

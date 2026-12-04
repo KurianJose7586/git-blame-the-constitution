@@ -157,6 +157,9 @@ def test_executor_adds_sections_and_chapters():
     got = apply(files, [{"op": "INSERT_NODE", "target": "s.54", "position": "after", "block":  # Arbitration 2019
                          "PART IIA COUNCIL\n54A. Definitions.—Text.\n54B. Council.—More."}])
     assert got["part-iia/README.md"] == "# PART IIA\n\nCOUNCIL\n" and "part-iia/section-054b.md" in got
+    got = apply({"part-ixa/article-243zg.md": "# 243ZG. Bar.\n\nText.\n"}, [{"op": "INSERT_NODE", "target": "art.243ZG",
+                "position": "after", "block": "PART IXB CO-OPERATIVES\n243ZH. Definitions.—Text."}])  # the 97th
+    assert "part-ixb/article-243zh.md" in got
 
 
 def test_executor_adds_and_omits_schedules_and_portions():
@@ -216,6 +219,7 @@ def test_examples_show_the_law_and_round_trip():
     assert parsed[0]["target"] == "art.15(2)/proviso" and shown and "art.15(2)/proviso" in targets
     assert after == apply(law, parsed) == apply(law, ops)
     assert named("in sub-section 3 of section 38, sections 40 to 42") == {"s.38", "s.40", "s.41", "s.42"}
+    assert named("After article 371-I of the Constitution") == {"art.371I"}  # the 98th
 
 
 def test_words_that_occur_twice_need_every():
@@ -490,3 +494,17 @@ def test_uk_examples_are_built_backwards_from_the_law_now():
     assert len(paragraphs(two)["2"]) == 3  # "3)": sub-paragraph 3 of paragraph 2, or paragraph 3? It names no section
     two = two.replace("In subsection (4)", "In section 5")
     assert list(paragraphs(two)) == ["1", "2", "3"] and len(paragraphs(two, {("2", "3")})["2"]) == 3  # unless cited
+
+
+def test_a_label_stands_in_for_the_baseline(tmp_path):
+    """T21: a hand-drafted gold label replaces the baseline's operations for its provision, and only its own."""
+    import reconstruct
+    (tmp_path / "base").mkdir()
+    (tmp_path / "base" / "section-005.md").write_text("# 5. Fees.\n\n- (1) Thirty days.\n", encoding="utf-8")
+    (tmp_path / "act.txt").write_text("BE it enacted by Parliament as follows:—\n2. Amendment of section 5.—In section 5, "
+                                      "the number of days shall be halved.\n", encoding="utf-8")
+    label = [{"op": "SUBSTITUTE_WORDS", "target": "s.5(1)", "old": "Thirty", "new": "Fifteen"}]
+    _, report = reconstruct.replay(tmp_path / "base", [str(tmp_path / "act.txt")])
+    assert report["amendments"][0]["outcome"] == "failed"
+    files, report = reconstruct.replay(tmp_path / "base", [str(tmp_path / "act.txt")], labels={("act", "2"): label})
+    assert files["section-005.md"] == "# 5. Fees.\n\n- (1) Fifteen days.\n" and report["amendments"][0]["outcome"] == "applied"

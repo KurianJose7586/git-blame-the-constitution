@@ -62,6 +62,9 @@ def test_ibid_is_the_instrument_before():
                        "2016, s. 10, for “articles 268, 268A and 269” (w.e.f. 16-9-2016).",
                        "Ins. by s. 10, ibid. (w.e.f. 16-9-2016)."])  # after a compound note, its later instrument
     assert notes[1]["instrument"] == "The Constitution (One Hundred and First Amendment) Act, 2016"
+    notes = parse_all(["Ins. by Act 1 of 2018, s. 77 (w.e.f. 9-2-2018).", "Omitted by Act 29 of 2020, s. 53 (w.e.f. 22-1-2021).",
+                       "Renumbered by s. 77, ibid. (w.e.f. 9-2-2018)."])  # dated as the note before last: its Act
+    assert notes[2]["instrument"] == "Act 1 of 2018"
 
 
 SAMPLE = [
@@ -316,6 +319,33 @@ def test_act_mode_edges():
     amendments, _ = rebuild(files, notes, trail, {}, "The Example Act, 2001", date(2001, 5, 1), None)
     assert amendments[0]["act"] == "The Example Act, 2001" and sorted(amendments[0]["sections"][0]["files"]) == [
         "preamble.md", "section-001.md", "section-003.md", "section-005.md"]
+
+
+def test_act_mode_t21s_base_defects():
+    """What India Code's and the Gazette's prints did to T21's bases: a running head on every page; a bracket opened
+    mid-sentence and never closed, with a stray "]" later; a heading that lost its full stop; a star note glued to a
+    word; a clause omitted with no label printed; one commencement note glued to two sections' numbers, on a page that
+    numbers a bracket with it too."""
+    head = "{} THE EXAMPLE ACT, 2001\n[Sec. {}\n"
+    files, notes, report, trail = constitution.parse([
+        "ARRANGEMENT OF SECTIONS\n1. Short title.",
+        head.format(4, 1) + "An Act to give examples.\nBE it enacted by Parliament as follows:—\n"
+        "1. Short title.—This Act may be called the Example Act, 2001.\n"
+        "2. Penalty.—Whoever breaks it shall be 1[liable to a penalty of 2[ten] rupees.\n2A. Fees.—A fee.\n"
+        "1. Subs. by Act 2 of 2008, s. 3, for “punishable” (w.e.f. 1-1-2009).\n"
+        "2. Subs. by s. 3, ibid., for “five” (w.e.f. 1-1-2009).",
+        head.format(5, 3) + "3. Office—(1) The office shall be at such place* as the Government may decide.\n"
+        "(2) It may—\n(a) sit;\n(b) stand;\n1* * * * *\n(d) rest.]\n"
+        "1. Cl. (c) omitted by Act 2 of 2008, s. 4 (w.e.f. 1-1-2009).\n* New Delhi, vide notification.",
+        head.format(6, "3A") + "13A. Appeals.—An appeal lies.\n13B. Costs.—Costs 1[follow].\n4. Rules.—Rules may be made.\n"
+        "1. 1-6-2010, vide S.O. 1(E), dated 1-6-2010.",
+    ], act=True)
+    assert sorted(files) == ["preamble.md", *(f"section-{n}.md" for n in ("001", "002", "002a", "003", "003a", "003b", "004"))]
+    assert "EXAMPLE" not in "".join(files.values()) and not report["pages_with_unpaired_footnotes"]
+    assert files["section-003.md"].splitlines()[2:] == [
+        "- (1) The office shall be at such place as the Government may decide.", "- (2) It may—", "  - (a) sit;",
+        "  - (b) stand;", "  - (d) rest.]"]
+    assert {path for path, *_ in notes["2.1"]["covers"]} == {"section-002.md"}  # not to the stray "]" in s. 3
 
 
 IBC = ROOT / "sources" / "ibc" / "2016-05-28-ibc-2016.pdf"

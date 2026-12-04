@@ -182,14 +182,15 @@ def render(block, depth, schedule):
     return [f"{'  ' * (depth + d)}- {line}" for d, line in structure(block, schedule)]
 
 
-def section_file(block, beside):
-    """(path, text) of a section an amendment inserts or substitutes, laid out as the parser lays out a section."""
+def section_file(block, beside, like=None):
+    """(path, text) of a section an amendment inserts or substitutes, laid out as the parser lays out a section: an
+    article where `like` (else `beside`) is one."""
     from constitution import HEAD_END, article, flat  # here, not at the top: constitution imports this module
     m = re.match(r"(\d+)-?([A-Z]*)\.\s?", block)  # "29A. ", "54-I. "
     if not m or not HEAD_END.search(block):
         raise EditError(f"a new section needs a number and a heading, \"29A. Heading.—\": {block[:60]!r}")
     head, lines, _ = article(block.split("\n"))
-    kind = "article" if (file_id(beside) or "").startswith("art.") else "section"
+    kind = "article" if (file_id(like or beside) or "").startswith("art.") else "section"
     path = f"{PurePosixPath(beside).parent}/{kind}-{int(m[1]):03d}{m[2].lower()}.md".lstrip("./")
     return path, "\n".join([f"# {' '.join(flat(head).split())}", "", *(text for text, _ in lines)]) + "\n"
 
@@ -222,7 +223,7 @@ def chapter_files(block, beside):
     folder = f"{at.parent}/{kind}-{number}".lstrip("./")
     out = {f"{folder}/README.md": f"# {m[1]} {m[2]}\n\n{' '.join(m[3].split())}\n"}
     for section in re.split(r"\n(?=\d+(?:-?[A-Z]+)?\.\s?)", block[m.end():]):
-        path, text = section_file(section, f"{folder}/README.md")
+        path, text = section_file(section, f"{folder}/README.md", beside)  # a Part's are articles (the 97th's IXB)
         out[path] = text
     return out
 

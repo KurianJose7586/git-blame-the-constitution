@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
 from ops import FILE_ID, ORDINALS, apply_one, file_id, find, nodes  # noqa: E402
 from reconstruct import in_order, replay  # noqa: E402
 
-NAMED = re.compile(rf"(?<![\w-])(?i:(section|article)s?)\s+((?:\d+[A-Z]*(?:,\s*|\s+(?:and|or|to)\s+)?)+)"  # not
+NAMED = re.compile(rf"(?<![\w-])(?i:(section|article)s?)\s+((?:\d+-?[A-Z]*(?:,\s*|\s+(?:and|or|to)\s+)?)+)"  # not
                    rf"|\b((?i:{'|'.join(ORDINALS)}))\s+Schedule\b|\bthe\s+Schedule\b|\b(Preamble)\b")  # "sub-section 3"
 
 
@@ -48,7 +48,8 @@ def named(text):
     ids = set()
     for m in NAMED.finditer(text):
         if m[1]:  # "sections 38 to 42" is every section between
-            for a, b in re.findall(r"(\d+[A-Z]*)(?:\s+to\s+(\d+)\b)?", m[2]):
+            for a, b in re.findall(r"(\d+-?[A-Z]*)(?:\s+to\s+(\d+)\b)?", m[2]):
+                a = a.replace("-", "")  # "article 371-I" is art.371I
                 ids |= {("s." if m[1].lower() == "section" else "art.") + n
                         for n in ([str(n) for n in range(int(a), int(b) + 1)] if b and a.isdigit() else [a])}
         else:
@@ -113,9 +114,11 @@ def example(files, heading, text, ops):
     return source, output, targets, seen, now
 
 
-def build(base, steps, law):
-    kept = []
-    _, report = replay(base, steps, kept)
+def build(base, steps, law, labels=None, kept=None):
+    """Records of the provisions whose operations all applied; `kept`, a list, gets every provision as replay()
+    keeps it, errors and misses included."""
+    kept = [] if kept is None else kept
+    _, report = replay(base, steps, kept, labels)
     at_check = {k["check"]: k["after"] for k in kept}  # the law each check saw: after the last provision before it
     records = []
     for k in kept:

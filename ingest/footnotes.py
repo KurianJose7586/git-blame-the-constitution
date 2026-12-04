@@ -17,7 +17,8 @@ KIND = re.compile(r"\b(subs|substituted|ins|inserted|added|omitted|rep|repealed|
 QUOTED = re.compile(r"[“\"][^”\"]*[”\"]")
 CONSTITUTION = re.compile(r"^(?:the\s+)?(Constitution\s*\(\s*[^)]*\)\s*Act\s*,?\s*\d{4})", re.I)
 ORDER = re.compile(r"^(?:the\s+)?C\.\s*O\.\s*(\d+)")
-NUMBERED = re.compile(r"^Act\s+(?:No\.\s*)?(\d+)\s+of\s+(\d{4})", re.I)
+# "Ins. by 10 of 2009" (WIPO's IT Act), "by Act of 54 of 1994" (India Code's Motor Vehicles Act)
+NUMBERED = re.compile(r"^(?:Act\s+(?:of\s+)?)?(?:No\.\s*)?(\d+)\s+of\s+(\d{4})", re.I)
 NOTIFICATION = re.compile(r"^(?:the\s+)?(?:notification|notifn\.)(?:\s+No\.)?\s*(G\.\s*S\.\s*R\.\s*[\w()]+|S\.\s*O\.\s*[\w()]+)?",
                           re.I)
 NAMED = re.compile(r"^(?:the\s+)?([A-Z][^()]*?(?:\([^)]*\)[^()]*?)?\b(?:Act|Order|Ordinance|Regulations?|Rules)\b,?\s*\d{4})")
@@ -87,12 +88,17 @@ def parse(text):
 def parse_all(texts):
     """parse() each footnote in document order, resolving "ibid." to the instrument before it. After a compound
     note ("Ins. by the 88th ... and further subs. by the 101st ..."), that is its later instrument, unless the
-    ibid. note is compound too: "Subs. by s. 50, ibid., ... and further subs. by s. 38, ibid." follows its pattern."""
+    ibid. note is compound too: "Subs. by s. 50, ibid., ... and further subs. by s. 38, ibid." follows its pattern.
+    One dated unlike the note before means a recent note with its date: "Ins. by Act 1 of 2018, s. 77 (w.e.f.
+    9-2-2018)", then Act 29 of 2020's note, then "... by s. 77, ibid. (w.e.f. 9-2-2018)" (the Companies Act's s. 379)."""
     out, first, last = [], None, None
     for text in texts:
         r = parse(text)
         if r["ibid"]:
             r["instrument"] = first if COMPOUND.search(r["text"]) else last
+            if r["wef"] and out and out[-1]["wef"] != r["wef"]:
+                r["instrument"] = next((o["instrument"] for o in reversed(out[-8:])
+                                        if o["wef"] == r["wef"] and o["instrument"]), r["instrument"])
         named = [i for t in re.split(r"\bby\s+", QUOTED.sub("“”", r["text"]))[1:] if (i := instrument_of(t))]
         first = r["instrument"] or first
         last = named[-1] if named else first
