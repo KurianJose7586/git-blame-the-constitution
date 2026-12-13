@@ -708,3 +708,78 @@ Nothing is frozen yet. The readers' sheets wait on that choice.
 The strata define exact match: 100% on formulaic and 0% on hard. The other columns are what the row adds. On the hard half, half of the baseline's outputs are valid operations, and they find 55% of the gold edits (edit F1). In 2 hard items its operations differ from gold but still leave the right words. It changes nothing the gold doesn't (0% unintended).
 
 **Against T21's done-when:** every item reproduces the check's after-text, or carries a departure the readers check first. The two readers have not read it yet, and the manifest is not committed.
+
+## 2026-12-13: T22 on legislation.gov.uk's point-in-time versions, 7,355 examples official on both sides
+
+**How:** `uv run --with pyarrow model/uk.py sources/uk/lex sources/uk/research/revised-all-versions-xml-ukpga.zip out/examples/uk-versions.jsonl` (11 minutes on 16 cores, read from the zip in place). The amending units are `model/lex.py`'s: the same reader, and its operations must match Lex's change records one for one. What's new is the amended section's text. It is read from research.legislation.gov.uk's "Revised All Versions" CLML for UK Public General Acts (every version of every Act, one per date a change took effect), not rebuilt from the law now. A unit is kept where one step from a version of the section to the next is exactly what the executor gives: `apply(before, ops) == after`, word for word, with both sides official. Records are written as `model/examples.py` writes them, with `"rebuilt": false`, `"silver": true` and the two dates in `"versions"`.
+
+| | Units |
+|---|---|
+| Amending units read, their operations matching their records (as in `model/lex.py`) | 25,792 |
+| … the amended Act isn't a UK Public General Act, so isn't in this download | 2,140 |
+| … the section's CLML not read (a provision numbered twice or a heading inside 960, the section twice 619, `BlockText` 536, `BlockAmendment` 328, `Tabular` 218, versions by extent 216, a section quoted inside 67, other 30) | 2,973 |
+| … the section is in fewer than two versions | 520 |
+| … the operations apply to no version | 1,107 |
+| … they apply, but the next version also has other changes (made the same day, mostly by other units) | 11,697 |
+| **Kept** | **7,355** (8,856 operations: 4,209 substitute words, 2,315 insert a provision, 2,200 insert words, 132 add at the end) |
+
+They come from 1,058 amending instruments and touch 693 amended Acts. Of the 7,355, 2,043 are in 1996 and 2000–2004, years for which Lex's export has no sections. `model/lex.py` couldn't make those at all.
+
+**How far it drops units before this step** (the same filters as `model/lex.py`, so these counts belong to the reader, not the versions): a change the reader doesn't read or more than one section 31,282; instruction not read 30,820; the amending section not in Lex's export 8,020; a Schedule paragraph not placed 6,726; operations and records differ 2,336; a quotation mark lost 199.
+
+**Against `model/lex.py`'s 9,501** (9,498 distinct units): 3,316 are in both, 4,039 only here and 6,182 only there. Of the 3,316, 3,315 have the same operations. The rebuilt before-text is the official one exactly in 1,457 (44%), has the same words in another layout in 772 (23%), and differs only in spacing or punctuation in 198 (6%). **It has other words in 889 (27%).** This is the measure the 30 Nov entry promised: about a quarter of the rebuilt before-texts don't read as the law did before the change. Only 2 of the 889 were read by eye. In one, the rebuilt text carries later amendments ("NHS England" and "integrated care boards", where the 2015 text said "the Board" and "clinical commissioning groups"). The other was spacing (below). The rebuilt examples still teach the executor's format, since each reproduces its own after-text, but they aren't history.
+
+**The converter** reads a section (`P1`) into contract 2's layout: `P2`–`P7` and list items as nested lines, a `Text` after a list as words of its own, `Addition`, `Substitution` and `Repeal` markers as plain text. Anything else is refused, never guessed: tables, formulas, quoted blocks, alternative versions by extent, a `P2`–`P7` without its number. Checked on 400 random sections against Lex's current text: 151 the same, 76 the same words in another layout (Lex flattens sub-lists), 7 with other words, all genuine changes since Lex's export, and no wording error found. The other 166 weren't compared: 105 Lex sections whose address didn't map, 46 refused, 15 not in the versions. `tests/test_uk.py` covers the layout and the refusals; all 75 tests pass.
+
+**Caveats, so nobody rounds this up:**
+
+- **The amending side is still Lex's text and Lex's reader.** 8,020 units are lost because the amending section isn't in Lex's export, and research.legislation.gov.uk's enacted versions would supply those for Acts (not SIs, which are another download). The reader's limits (62,102 units, including the omissions and substitutions it doesn't read) are untouched.
+- **11,697 units apply but aren't kept,** because legislation.gov.uk makes one version per date and the step bundles every change that took effect that day. Recovering them means either checking only the provisions a unit targets (the after-text would then be the executor's, matched to the official text only where the unit changes it) or composing all of the day's units. Neither is done.
+- **Spacing in the source:** CLML sometimes has no space at an amendment's edge (`…council tax or</Addition>for the use…`, 1977 c. 42 Sch. 1 para. 15), so the text reads "orfor". It's kept as published. 190 of the 3,316 in both differ from Lex only in spacing like this.
+- **"Silver", not gold:** the after-text is legislation.gov.uk's consolidation, an editorial product, and the match is by the executor, not checked by a reader.
+- The file stays local (`out/` is git-ignored).
+
+## 2026-12-13 (later): T22's same-day changes chained, 9,107 examples
+
+**How:** the same command. legislation.gov.uk makes one version per date, so 11,697 units applied to a step that also carried other changes made the same day. `chain()` in `model/uk.py` now applies a step's read units one after another. Each time it takes the unit that leaves the fewest words different from the next version, and it keeps the step only if the chain ends on that version exactly. Each record says where it sits in its chain: `"chain": [position, length]`. Inside a chain longer than one, the texts between units are the executor's, and only the chain's two ends are official. A unit that makes a step by itself still wins (it leaves nothing different). `tests/test_uk.py` covers a two-unit day with a decoy that applies but isn't in the next version.
+
+| | Units |
+|---|---|
+| Kept alone (a chain of one) | 7,348 |
+| **Kept in a chain** (750 steps: 564 of two units, 135 of three, 35 of four, 16 of five to seven; 36 of the 750 join units from different instruments) | **1,759** |
+| Apply, but their step has a change no read unit makes | 9,949 |
+| Apply to no version (4 fewer than before: they apply only after another unit of the same day) | 1,103 |
+| In fewer than two versions, or the section's layout not read, or not a UK Public General Act | 5,633 (unchanged) |
+| **Examples** | **9,107** (10,937 operations; 2,558 in 1996 and 2000–2004) |
+
+**Every earlier example is kept again with the same texts, except 7.** Each of those 7 is a step where two instruments make the identical change, usually a UK SI alongside a Scottish or Northern Ireland instrument changing the same words. Before, both were kept against the one step. Now the step is credited once, to whichever unit comes first, which is an arbitrary choice. legislation.gov.uk's note on the change names the instrument it credits, and isn't read yet.
+
+**Against `model/lex.py`:** 4,141 units are in both, 4,966 only here and 5,357 only there, so 14,464 distinct units between them against T22's 20,000. Of the 4,141, 4,140 have the same operations. The before-texts are the same text in 1,611, the same words in another layout in 839, and other words in 1,691. This last figure counts the chains' in-between texts, which are the executor's, so the 27% of the earlier entry (on examples that each make a whole step) is the measure of the rebuilt before-texts.
+
+**Caveats:** the greedy pick never backtracks, so a wrong first pick loses the whole step. It was not measured how often that happens. What is left is mostly steps carrying a change the reader can't read (an omission, a whole-provision substitution): those wait on the reader.
+
+## 2026-12-13 (evening): T22 reads omissions and whole provisions substituted, 13,293 examples
+
+**How:** the same command, with `model/lex.py`'s reader taught the changes it could never undo, now that both versions are official. The new forms are words omitted ('omit “X”', 'omit “X” and “Y”', 'omit the words from “A” to “B”', '“X” is omitted', "(in both places)"), one provision omitted or repealed ("omit subsection (6)", "Omit section 16 (…)", "subsection (3) is repealed", "section 86 … is repealed"), and one provision substituted ("for subsection (4) substitute—" and a block). More than one provision at once ("omit subsections (3) and (4)", "for paragraphs (b) and (c) substitute—") isn't read. `lex.READS` says which change records these match. `lex.py`'s own build still takes only what it can undo (`KINDS`), and its output is byte-identical to before (9,501 examples). On Lex's single-section units, the new forms are read with operations matching their records in 9,249 units; the 25,792 read before are unchanged.
+
+**legislation.gov.uk's dots.** An omitted provision stays in the versions as its number and dots ("(5) . . ."), and omitted words become "..." or ". . ." in place. `undotted()` takes both out, three dots at a time ("provider...." keeps its full stop), headings included, because contract 2 prints an omission as nothing, as the executor makes it. A section of dots alone is a section omitted. The first try caught only ". . ." and kept 36 word omissions; with "..." too, 1,150. No dots are left in any example.
+
+| | Units |
+|---|---|
+| Amending units read (25,792 before) | 35,041, in 1,273 amended Acts |
+| … not a UK Public General Act | 2,942 |
+| … the section's CLML not read | 4,070 |
+| … the section in fewer than two versions | 768 |
+| … apply to no version | 1,679 |
+| … apply, but their step has a change no read unit makes | 12,289 |
+| **Kept alone** | **10,544** |
+| **Kept in a chain** (1,148 steps, 54 of them joining instruments) | **2,749** |
+| **Examples** | **13,293** (16,204 operations; 800 amended Acts, 1,299 amending instruments; 3,655 in 1996 and 2000–2004) |
+
+The operations are 6,021 substitute words, 3,088 insert a provision, 2,927 insert words, 1,907 omit a provision (897 whole sections), 1,150 omit words, 951 substitute a provision and 160 add at the end. One example of each new kind was read and is right: Learning and Skills Act 2000 s. 41(1)(b) losing "139A or", Finance Act 2004 s. 168(1)(e) replaced, and RIPA 2000 s. 19(2)(c) (the Serious Organised Crime Agency) omitted.
+
+**Against the previous run's 9,107:** 9,102 are kept again, 6,936 with the same texts (the rest changed only by the dots taken out). The 5 lost each share a step with an insertion placed after an omitted provision ("after subsection (12)", (12) printed as dots), which has nowhere to go once the dots are gone. That is the cost of printing omissions as nothing, and it is kept.
+
+**Against `model/lex.py`:** 4,345 units in both, 8,948 only here, 5,153 only there: 18,446 distinct units against T22's 20,000.
+
+**Left:** 23,407 units whose records include a change not read or more than one section (the largest: units touching several sections); 37,728 units the reader can't read (definitions omitted, several provisions at once, "Omit—" lists, amending text that is itself repealed); 8,982 whose amending text Lex lacks; and the 12,289 that apply but share a step with one of those.

@@ -40,6 +40,10 @@ PRIMARY = ("ukpga", "asp", "anaw", "asc", "nia", "ukcm")  # revised on legislati
 KINDS = {"word substituted": "SUBSTITUTE_WORDS", "words substituted": "SUBSTITUTE_WORDS",  # the change records' kinds
          "word inserted": "INSERT_WORDS", "words inserted": "INSERT_WORDS", "words added": "INSERT_WORDS",
          "inserted": "INSERT_NODE", "added": "INSERT_NODE"}  # that can be undone: the new text is the instruction's
+READS = {**{k: {v} for k, v in KINDS.items()}, "sum substituted": {"SUBSTITUTE_WORDS"},  # what read() reads, for
+         "substituted": {"SUBSTITUTE_NODE", "SUBSTITUTE_WORDS"},  # model/uk.py, where both versions are official
+         "omitted": {"OMIT_NODE", "OMIT_WORDS"}, "repealed": {"OMIT_NODE", "OMIT_WORDS"},
+         **dict.fromkeys(("word omitted", "words omitted", "word repealed", "words repealed"), {"OMIT_WORDS"})}
 TEXTUAL = re.compile(r"substitut|insert|omit|repeal|replace|add|amend|renumber|revoke|text", re.I)  # changes text
 ITEM = re.compile(r"^(\t*)(?:([0-9]+[A-Z]*|[a-z]{1,4}|[A-Z]{1,2}[0-9]*)\)|(-)) (.*)$")
 FILES = {"s": "section", "reg": "regulation", "art": "article"}
@@ -76,8 +80,13 @@ def rows(text):
 def section_file(number, title, text):
     """A section's text in contract 2's format ("# 46. Title", "- (1) ...", "  - (a) ..."), or None for a layout
     this doesn't read (a heading inside a section)."""
+    return layout(number, title, rows(text))
+
+
+def layout(number, title, found):
+    """section_file() from rows as rows() gives them (model/uk.py reads them from legislation.gov.uk's XML)."""
     out, items = [f"# {number}. {tidy(title)}".rstrip(), ""], False
-    for depth, label, words in rows(text):
+    for depth, label, words in found:
         if label is None and words.lstrip().startswith(("#", "*")):
             return None
         if label or items:  # words after a list: an unlabelled provision at the list's depth
@@ -239,6 +248,17 @@ SUBSTITUTE = re.compile(r"\bfor\s+(?:the\s+words?\s+)?“(?P<old>[^”]+)”,?\s
                         r"substituted(?:\s+the\s+words?)?)\s+“(?P<new>[^”]+)”", re.I)
 INSERT = re.compile(rf"\b(?P<position>after|before)\s+(?:the\s+words?\s+)?“(?P<anchor>[^”]+)”,?\s+{INSERTED}"
                     r"(?:\s+the\s+words?)?\s+“(?P<text>[^”]+)”", re.I)
+FOR_NODE = re.compile(rf"\bfor\s+(?:{KIND}\s+(?P<labels>(?:\([0-9A-Za-z]+\))+)|section\s+\d+[A-Z]*)(?:\s*\([^)]*\))*,?\s+"
+                      r"(?:substitute|there\s+(?:is|are|shall\s+be)\s+substituted)\s*—$", re.I)  # "for subsection (4) substitute—"
+EVERY = r"(?P<every>\s*\(in\s+(?:both|each|all)\s+places?[^)]*\)|,?\s+(?:in\s+each\s+place|wherever)\s+(?:it|they)\s+occurs?)?"
+OMIT = re.compile(r"\b(?:omit|leave\s+out)\s+(?:the\s+words?\s+)?(?:from\s+“(?P<text>[^”]+)”\s+to\s+“(?P<to>[^”]+)”|"
+                  r"(?P<list>“[^”]+”(?:(?:,|,?\s+and|,?\s+or)\s+“[^”]+”)*))" + EVERY, re.I)  # 'omit “X” and “Y”'
+OMITTED = re.compile(r"(?:\bthe\s+words?\s+)?(?:from\s+“(?P<text>[^”]+)”\s+to\s+“(?P<to>[^”]+)”|“(?P<list>[^”]+)”)" + EVERY
+                     + r",?\s+(?:is|are|shall\s+be)\s+(?:omitted|repealed|left\s+out)\b", re.I)  # '“X” is omitted'
+GONE = re.compile(rf"\b(?:(?:omit|repeal)\s+(?:{KIND}\s+(?P<labels>(?:\([0-9A-Za-z]+\))+)|section\s+\d+[A-Z]*(?:\([0-9A-Za-z]+\))*)"
+                  rf"|{KIND}\s+(?P<passive>(?:\([0-9A-Za-z]+\))+)\s+(?:is|shall\s+be)\s+(?:omitted|repealed)\b"
+                  r"|section\s+\d+[A-Z]*(?:\([0-9A-Za-z]+\))*(?:\s+of\s+(?:the\s+)?[^,()]+?)?(?:\s*\([^)]*\))?\s+(?:is|shall\s+be)\s+"
+                  r"(?:omitted|repealed)\b)(?![0-9A-Za-z]|\s*(?:(?:,|and|or|to)\s*)?\([0-9A-Za-z]+\))", re.I)  # "omit subsection (6)", "section 69 is repealed"
 VERB = re.compile(r"\b(?:substitute|insert|omit|repeal|leave out|add|substituted|inserted|omitted|repealed|added)\b", re.I)
 
 
@@ -249,7 +269,10 @@ def unquote(text):
 def read(lines):
     """Operations for a unit's lines, or None if any instruction isn't one of the forms read: words substituted or
     inserted ('for “X” substitute “Y”', 'after “A” insert “B”'), and provisions inserted ("after subsection (2)
-    insert—"); where, from "In section 40", "in subsection (9)" and the lines leading into it."""
+    insert—"); where, from "In section 40", "in subsection (9)" and the lines leading into it. Also read, for
+    model/uk.py only (this file can't undo them): words omitted ('omit “X”', 'omit the words from “A” to “B”', '“X” is
+    omitted'), one provision omitted or repealed ("omit subsection (6)", "section 69 is repealed"), and one provision
+    substituted ("for subsection (4) substitute—"). More than one provision at once isn't read."""
     ops, file, context = [], None, []
     for depth, _, words, block in lines:
         plain = unquote(words)
@@ -268,15 +291,27 @@ def read(lines):
                               "block": "\n".join(block)})
             elif m := AT_END.search(plain):
                 found.append({"op": "ADD_AT_END", "target": where + (m["labels"] or ""), "block": "\n".join(block)})
+            elif m := FOR_NODE.search(plain):
+                found.append({"op": "SUBSTITUTE_NODE", "target": where + (m["labels"] or ""), "block": "\n".join(block)})
             else:
                 return None
+            places, extra = [""], 0
         else:
             places = [f"({x})" for x in re.findall(r"\((\w+)\)", m[1])] if (m := EACH.search(plain)) else [""]
             found += [{"op": "SUBSTITUTE_WORDS", "target": where + p, "old": m["old"], "new": m["new"]}
                       for m in SUBSTITUTE.finditer(words) for p in places]
             found += [{"op": "INSERT_WORDS", "target": where + p, "position": m["position"].lower(),
                        "anchor": m["anchor"], "text": m["text"]} for m in INSERT.finditer(words) for p in places]
-        if len(found) != len(VERB.findall(plain)) * (1 if block is not None else len(places)) or found and not file:  # not read: no guessing
+            omits = [m for pattern in (OMIT, OMITTED) for m in pattern.finditer(words)]
+            texts = [(re.findall(r"“([^”]+)”", m["list"]) or [m["list"]] if m["list"] else [m["text"]], m) for m in omits]
+            found += [{"op": "OMIT_WORDS", "target": where + p, "text": x, **({"to": m["to"]} if m["to"] else {}),
+                       **({"every": True} if m["every"] else {})} for xs, m in texts for x in xs for p in places]
+            extra = sum(len(xs) - 1 for xs, _ in texts)
+            gone = [m for m in GONE.finditer(plain)]
+            if gone and places != [""]:
+                return None
+            found += [{"op": "OMIT_NODE", "target": where + (m["labels"] or m["passive"] or "")} for m in gone]
+        if len(found) != (len(VERB.findall(plain)) + extra) * len(places) or found and not file:  # not read: no guessing
             return None
         if not found and words.rstrip().endswith("—"):
             context.append((depth, here))
@@ -287,16 +322,17 @@ def read(lines):
 def effects(op):
     """The provisions a change record may name for an op: an inserted provision's own label ("s.40(2A)"), or
     legislation.gov.uk's run of them ("s.2(4A)(4B)")."""
-    if op["op"] not in ("INSERT_NODE", "ADD_AT_END"):
+    if op["op"] not in ("INSERT_NODE", "ADD_AT_END", "SUBSTITUTE_NODE"):
         return {op["target"]}
     parent = op["target"] if op["op"] == "ADD_AT_END" else re.sub(r"\([0-9A-Za-z]+\)$", "", op["target"])
     new = [m[1] for d, line in structure(op["block"]) if d == 0 and (m := re.match(r"\((\w+)\)", line))]
-    return {parent + f"({x})" for x in new} | {parent + "".join(f"({x})" for x in new)}
+    return {parent + f"({x})" for x in new} | {parent + "".join(f"({x})" for x in new)} | (
+        {op["target"]} if op["op"] == "SUBSTITUTE_NODE" else set())  # "s. 5(3)(3A) substituted for s. 5(3)"
 
 
 def matches(record, op):
     kind = "INSERT_NODE" if op["op"] == "ADD_AT_END" else op["op"]  # either is "inserted"
-    return KINDS[record["type_of_effect"]] == kind and target(record["changed_provision"]) in effects(op)
+    return kind in READS.get(record["type_of_effect"], ()) and target(record["changed_provision"]) in effects(op)
 
 
 def undo(files, op):
@@ -336,7 +372,7 @@ def build(unit, records, law):
     ops = read(lines)
     if ops is None:
         return "not read"
-    if any(v.count("“") != v.count("”") for op in ops for v in op.values()):
+    if any(v.count("“") != v.count("”") for op in ops for v in op.values() if isinstance(v, str)):
         return "a quotation mark lost"  # "“listed building includes": Lex drops one inside a definition
     if not all(any(matches(r, op) for op in ops) for r in records) or not all(any(matches(r, op) for r in records) for op in ops):
         return "operations and records differ"
@@ -349,11 +385,15 @@ def build(unit, records, law):
             return "doesn't reapply"
     except EditError:
         return "not where the instruction puts it"
-    text = "\n".join(f"{f'({label}) ' if label else ''}{words}"
-                     + (f"\n“{chr(10).join(block)}”;" if block else "") for _, label, words, block in lines)
-    source, output, targets, seen, now = example(before, heading, text, ops)
+    source, output, targets, seen, now = example(before, heading, instruction(lines), ops)
     assert now == after
     return {"input": source, "output": output, "targets": targets, "shown": seen, "before": before, "after": after}
+
+
+def instruction(lines):
+    """A unit's lines as the example's amending text, quoted blocks back in their quotes."""
+    return "\n".join(f"{f'({label}) ' if label else ''}{words}"
+                     + (f"\n“{chr(10).join(block)}”;" if block else "") for _, label, words, block in lines)
 
 
 def holder(key):
