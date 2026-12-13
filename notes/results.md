@@ -783,3 +783,22 @@ The operations are 6,021 substitute words, 3,088 insert a provision, 2,927 inser
 **Against `model/lex.py`:** 4,345 units in both, 8,948 only here, 5,153 only there: 18,446 distinct units against T22's 20,000.
 
 **Left:** 23,407 units whose records include a change not read or more than one section (the largest: units touching several sections); 37,728 units the reader can't read (definitions omitted, several provisions at once, "Omit—" lists, amending text that is itself repealed); 8,982 whose amending text Lex lacks; and the 12,289 that apply but share a step with one of those.
+
+## 2026-12-13 (night): The UK held-out set, and the regex baseline's row on it (T22, T24)
+
+**How:** `uv run eval/uk_heldout.py out/examples/uk-versions.jsonl out/examples/uk.jsonl`, then `uv run eval/run.py regex out/examples/uk-heldout.jsonl --by kind`. Decision 5 splits by amending Act, so the held-out set is a tenth of the amending instruments: an instrument is held out when the first byte of the SHA-256 of its ID is below 26. The rule doesn't depend on what else is in the data. `eval/uk-heldout.json` (committed) names the 141 held out of the 1,521 instruments in either UK file, with the items' count and hash. The items stay in `out/` because they hold Act text. They are `model/uk.py`'s examples from those instruments that make a whole step alone (chain [1, 1]), so both sides are official. Training must drop every example of a held-out instrument, from `model/uk.py`'s file or `model/lex.py`'s, whatever its chain.
+
+| | Count |
+|---|---|
+| Held-out instruments (of 1,521) | 141 |
+| … with items | 116, touching 227 amended Acts |
+| Items | 944: substitute words 387, insert a provision 177, insert words 142, omit a provision 88, substitute a provision 41, omit words 38, add at the end 9, mixed 62 |
+| Largest instruments | the Corporation Tax Act 2010 (169), the Finance Act 2016 (114), the Finance Act 2011 (67) |
+
+**The regex baseline's row:**
+
+| | items | exact | words | valid | unintended | edit F1 |
+|---|---|---|---|---|---|---|
+| all | 944 | 0% | 0% | 100% | 0% | 0% |
+
+**It reads no UK drafting.** `engine/baseline.py` was written for Indian drafting ('for the words “X”, the words “Y” shall be substituted'). On 'for “X” substitute “Y”', 'after “A” insert “B”' or 'omit “X”' it returns no operations, and doesn't report the line as unread either. So every output is empty: "valid" and "no unintended change" hold only because an empty output changes nothing. The UK row says the baseline has no coverage of UK drafting. It doesn't measure how good it is on hard cases. `model/lex.py`'s reader is the UK equivalent, but it drew these labels, so its score would be 100% by construction and isn't reported. The comparisons that mean something on this set come with T26's 70B model and T27's fine-tune.
