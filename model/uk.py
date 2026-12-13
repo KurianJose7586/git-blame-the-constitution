@@ -12,7 +12,9 @@ UK Public General Act as it stood from each date a change took effect. An amendi
 it and matching Lex's change records one for one, is kept where some step from one version of the amended section to
 the next is exactly what the executor gives, word for word. legislation.gov.uk makes one version per date, so a
 step can carry several units that took effect that day: they're chained, applied one after another, and kept only if
-the chain ends exactly on the next version; a step with a change no read unit makes is lost, not guessed at. Records
+the chain ends exactly on the next version; a step with a change no read unit makes is lost, not guessed at. A
+Schedule's paragraph is read as a section is, a file of its own: the Schedule's number and title as its heading, then
+the paragraph as a list item ("- 7. ..."), so "paragraph 7(1) of Schedule 2" is sch.2(7)(1). Records
 are written as model/examples.py writes them, with "rebuilt": false, "silver": true (the after-text is an official
 consolidation), "versions", the two dates, and "chain", the unit's place in its step's chain and the chain's length:
 in a chain of more than one, the texts between its units are the executor's, and only its two ends are official.
@@ -93,16 +95,35 @@ def clml_rows(p1):
 
 
 def ids(doc, act):
-    """{section number: [where its IdURI is]} in one version's XML, one pass over it."""
+    """{key: [where its IdURI is]} in one version's XML, one pass over it: a section's key is its number, a Schedule
+    paragraph's (Schedule, paragraph), the Schedule "1" where the Act's only Schedule has no number."""
     at = defaultdict(list)
-    for m in re.finditer(rf'IdURI="http://www\.legislation\.gov\.uk/id/{re.escape(act)}/section/([^"/]+)"', doc):
-        at[m[1]].append(m.start())
+    for m in re.finditer(rf'IdURI="http://www\.legislation\.gov\.uk/id/{re.escape(act)}/(?:section/([^"/]+)|'
+                         r'schedule(?:/([^"/]+))?/paragraph/([^"/]+))"', doc):
+        at[m[1] or (m[2] or "1", m[3])].append(m.start())
     return at
 
 
+def path_of(key):
+    if isinstance(key, str):
+        return lex.path_of(key)
+    return re.fullmatch(r"\d+[A-Z]*", key[0]) and f"schedule-{key[0].lower()}.md"
+
+
+def text_of(key, title, rows):
+    """A section's file, or a Schedule paragraph's: the Schedule's heading, then the paragraph as a list item
+    ("- 7. ..."), its sub-paragraphs under it; a paragraph of dots leaves the heading alone, as OMIT_NODE does."""
+    if isinstance(key, str):
+        return lex.layout(key, title, rows)
+    own = rows[0][2] if rows and rows[0][:2] == [0, None] else ""
+    return lex.layout(None, None, rows and [[0, f"{key[1]}.", own]] + [[d + 1, label, w] for d, label, w in rows[bool(own):]],
+                      head=f"# {lex.tidy(title)}")
+
+
 def section(doc, act, number, at=None):
-    """(title, P1 element) of a section in one version's XML, or None if it isn't there; at is ids(doc, act), for
-    reading many sections of one version. Only the section's own XML is parsed: a version of a large Act is megabytes."""
+    """(title, P1 element) of a section, or a Schedule paragraph, in one version's XML, or None if it isn't there; a
+    paragraph's title is its Schedule's number and title. at is ids(doc, act), for reading many of one version. Only
+    the provision's own XML is parsed: a version of a large Act is megabytes."""
     found = (ids(doc, act) if at is None else at).get(number)
     if not found:
         return None
@@ -115,14 +136,23 @@ def section(doc, act, number, at=None):
         p1 = ET.fromstring(f"<w {prefixes}>{doc[start:doc.find('</P1>', i) + 5]}</w>")[0]
     except ET.ParseError as e:  # a section quoted inside it (a BlockAmendment) ends at the first </P1>
         raise Unread("a section inside the section") from e
+    if isinstance(number, tuple):  # the Schedule it's in, by the Act's own ID: not a Schedule quoted before it
+        ref = f'IdURI="http://www.legislation.gov.uk/id/{act}/schedule'
+        s = doc.rfind(f'{ref}/{number[0]}"', 0, start)
+        if s < 0 and number[0] == "1":  # the Act's only Schedule, unnumbered
+            s = doc.rfind(f'{ref}"', 0, start)
+        head = s >= 0 and re.search(r"<Number>(.*?)</Number>(?:\s*<TitleBlock>\s*<Title>(.*?)</Title>)?", doc[s:start], re.S)
+        if not head:
+            raise Unread("a paragraph outside its Schedule")
+        return " ".join(words(ET.fromstring(f"<w {prefixes}>{g}</w>")) for g in head.groups() if g), p1  # "SCHEDULE 1 Consequential amendments"
     group = doc.rfind("<P1group", 0, start)
     title = re.search(r"<Title>.*?</Title>", doc[group:start], re.S) if group >= 0 and "</P1group>" not in doc[group:start] else None
     return undotted(words(ET.fromstring(f"<w {prefixes}>{title[0]}</w>"))) if title else "", p1
 
 
 def states(z, names, numbers, act):
-    """{section number: [(date, file text or None)]} across an Act's versions, a new entry only where it changed; or
-    the reason it can't be read. Each version is unpacked once, for all the sections."""
+    """{key: [(date, file text or None)]} across an Act's versions, a new entry only where it changed; or the reason
+    it can't be read. Each version is unpacked once, for all the sections and paragraphs."""
     out = {n: [] for n in numbers}
     for date, name in names:
         doc = z.read(name).decode("utf-8")
@@ -133,11 +163,11 @@ def states(z, names, numbers, act):
             try:
                 found = section(doc, act, n, at)
                 rows = found and clml_rows(found[1])
-                text = rows and lex.layout(n, found[0], rows) or None  # a section of dots is gone, as if omitted
-                if rows and text is None:
+                text = text_of(n, found[0], rows) if rows or found and isinstance(n, tuple) else None  # a section of
+                if text is None and rows:  # dots is gone, as if omitted
                     raise Unread("a provision twice, or a heading inside")
             except Unread as e:
-                out[n] = f"section's layout not read: {e}"
+                out[n] = f"layout not read: {e}"
                 continue
             if not got or got[-1][1] != text:
                 got.append((date, text))
@@ -198,7 +228,7 @@ def pair(job):
             if isinstance(got, str):
                 why[got] += len(us)
                 continue
-            path = lex.path_of(number)
+            path = path_of(number)
             steps = [(a, b) for a, b in zip(got, got[1:]) if a[1]]  # b[1] None: the section omitted
             left = list(us)
             for (d0, before), (d1, after) in steps:
@@ -214,7 +244,7 @@ def pair(job):
                 left = [u for u in left if not any(u is x for x, _, _ in done)]
             for u in left:
                 why["applies, but its step has a change no read unit makes" if any(applies(path, b, u["ops"]) for (_, b), _ in steps)
-                    else "applies to no version" if steps else "section not in two versions"] += 1
+                    else "applies to no version" if steps else "not in two versions"] += 1
     return kept, why
 
 
@@ -229,7 +259,7 @@ def units(folder):
     for r in records:
         if lex.amending(r):
             by_amending[lex.amending(r)[:2]].append(r)
-    wanted = {a for a, rs in by_amending.items() if any(r["type_of_effect"] in lex.READS and lex.changed(r) for r in rs)}
+    wanted = {a for a, rs in by_amending.items() if any(r["type_of_effect"] in lex.READS and lex.changed_key(r) for r in rs)}
     cited = defaultdict(set)
     for r in records:
         if (a := lex.amending(r)) and a[1].startswith("schedule") and a[2]:
@@ -252,9 +282,9 @@ def units(folder):
                     and (label is None or (lex.amending(r)[2][:1] or (None,))[0] == label)]
             if not mine:
                 continue
-            sec = {lex.changed(r) for r in mine}
+            sec = {lex.changed_key(r) for r in mine}
             if any(r["type_of_effect"] not in lex.READS for r in mine) or len(sec) != 1 or None in sec:
-                why["a change the reader doesn't read, or more than one section"] += 1
+                why["a change the reader doesn't read, or more than one provision"] += 1
                 continue
             (act, number), = sec
             lead = [opening] if label and opening and opening is not lines[0] and re.search(r"\bamended as follows", opening[2]) else []
@@ -266,7 +296,7 @@ def units(folder):
                 why["a quotation mark lost"] += 1
             elif not all(any(lex.matches(r, op) for op in ops) for r in mine) or not all(any(lex.matches(r, op) for r in mine) for op in ops):
                 why["operations and records differ"] += 1
-            elif not lex.path_of(number):
+            elif not path_of(number):
                 why["amended section's number not read"] += 1
             else:
                 out[act].append({"act": a[0], "section": a[1] + (f"({label})" if label else ""), "number": number,

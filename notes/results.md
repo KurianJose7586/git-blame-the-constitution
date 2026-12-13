@@ -802,3 +802,56 @@ The operations are 6,021 substitute words, 3,088 insert a provision, 2,927 inser
 | all | 944 | 0% | 0% | 100% | 0% | 0% |
 
 **It reads no UK drafting.** `engine/baseline.py` was written for Indian drafting ('for the words “X”, the words “Y” shall be substituted'). On 'for “X” substitute “Y”', 'after “A” insert “B”' or 'omit “X”' it returns no operations, and doesn't report the line as unread either. So every output is empty: "valid" and "no unintended change" hold only because an empty output changes nothing. The UK row says the baseline has no coverage of UK drafting. It doesn't measure how good it is on hard cases. `model/lex.py`'s reader is the UK equivalent, but it drew these labels, so its score would be 100% by construction and isn't reported. The comparisons that mean something on this set come with T26's 70B model and T27's fine-tune.
+
+## 2026-12-13 (late): T22 reads UK Acts' Schedules, 15,425 examples; 20,580 distinct units with the rebuilt ones
+
+**How:** the same commands: `model/uk.py`, then `model/lex.py`, then `eval/uk_heldout.py` and `eval/run.py`. A Schedule's paragraph is now a file of its own, as a section is. Its heading is the Schedule's number and title, the paragraph is a list item ("- 7. ..."), and its sub-paragraphs sit under it. So "paragraph 7(1) of Schedule 2" is `sch.2(7)(1)`, and so is Lex's "Sch. 2 para. 7(1)". A paragraph printed as dots leaves the Schedule's heading alone, which is exactly what OMIT_NODE leaves. The reader learnt these new forms:
+
+- Schedules as places: "In Schedule 3, in paragraph 2(1)", "In paragraph 5 of Schedule 1", "Schedule 4 to the 2000 Act is amended as follows", "In Schedule 17A, paragraph 3 is amended as follows".
+- A paragraph substituted or omitted by its bare number: "for paragraph 4 substitute—", "omit paragraph 7", "paragraph 9 is repealed".
+- Anywhere in an Act:
+  - words substituted over a range ('for the words from “A” to “B” substitute “C”', 165 operations);
+  - words changed in every place ('(in both places)', ', in both places,', or "in both places" after the words; 488 operations, and "omit “X” in both places" used to be applied to one place only);
+  - a location in an "is amended as follows" line, carried into the lines after it ("Section 9(2) is amended as follows.");
+  - "(inserted by section 4 of …)", no longer counted as an instruction.
+
+A Schedule counts as a place only where an instruction starts. "(which introduces Schedule 5)" or "In consequence of the omission of paragraph 9 of Schedule 3" doesn't count: the first try let those take over the file, and 13 units read before came out wrong. In the engine, `FILE_ID` takes `sch.1A`, `in_order` sorts `schedule-1a.md`, and `examples.named` sees "Schedule 2"; no Indian example says "Schedule" followed by a digit. A paragraph inserted whole isn't read, because Lex's text for one is garbled ("Section 2A) ****").
+
+| | Units |
+|---|---|
+| Amending units read (35,041 before) | 40,348, in 1,327 amended Acts |
+| … not a UK Public General Act | 3,150 |
+| … the CLML not read | 4,602 |
+| … in fewer than two versions | 995 |
+| … apply to no version | 2,407 |
+| … apply, but their step has a change no read unit makes | 13,769 |
+| **Kept alone** | **12,200** |
+| **Kept in a chain** (1,320 steps) | **3,225** |
+| **Examples** | **15,425** (19,125 operations; 845 amended Acts, 1,356 amending instruments) |
+
+The operations are 7,846 substitute words, 3,255 insert a provision, 3,238 insert words, 2,130 omit a provision, 1,419 omit words, 1,072 substitute a provision and 165 add at the end. **Schedule paragraphs:** 1,351 examples in 325 amended Acts (957 substitute words, 260 insert words, 193 omit a provision, 168 omit words, 86 substitute a provision, 73 insert a provision, 4 add at the end; 63 in chains). Three were read by eye and are right:
+- Finance Act 2026 s. 92(2) puts VERA 1994 Sch. 1 para. 1(2) and (2A) up from £360 to £375 and from £220 to £230.
+- The Civil Aviation Act 2012 omits Local Transport Act 2008 Sch. 4 para. 54(3).
+- The EU (Withdrawal Agreement) Act 2020 changes "exit day" to "IP completion day" in Northern Ireland Act 1998 Sch. 3 para. 38, as the second unit of a two-unit chain.
+
+**Against the previous run's 13,293:** 13,292 are kept again, 13,291 with the same texts. The one lost is S.I. 2016/1030 reg. 110(2) on the Care Standards Act 2000 s. 71(3A). Lex prints "Section 71(rules) is amended as follows" with no space, so "(rules)" reads as a label, and once the location is carried into the next line the target is s. 71(rules)(3A). That's one lost against 1,809 section units gained, and it is kept.
+
+**`model/lex.py`:** 9,605 examples (9,501 before, none lost), the gain coming from the new forms on the changes it can undo.
+
+**T22's 20,000:** 20,580 distinct amending units between the two files: 4,446 in both, 10,979 only here (official on both sides), 5,155 only in `model/lex.py`'s (before-text rebuilt).
+
+**The UK held-out set, regenerated by the same rule:**
+- 151 of 1,578 instruments: the 141 held out before, plus 10 that appear in the data for the first time.
+- 1,102 items: 484 substitute words, 185 insert a provision, 161 insert words, 101 omit a provision, 48 substitute a provision, 47 omit words, 9 add at the end and 67 mixed. 129 of them are Schedule paragraphs.
+- Largest instruments: the Corporation Tax Act 2010 (202), the Finance Act 2016 (127), the Finance Act 2011 (86).
+- `eval/uk-heldout.json` is replaced. Nothing has trained yet, so it is still frozen before any training run.
+
+The regex baseline scores 0% of 1,102 exact, empty outputs as before.
+
+**Also mended:** `tests/test_engine.py` still expected "Section 9 is repealed." to go unread, and has failed since the omissions commit. It now expects the omission, and that `lex.py`'s build, which can't undo a repeal, never takes it. The suite is 79 tests.
+
+**Left:**
+- 25,268 units whose records include a change not read, or more than one provision.
+- 43,295 the reader can't read: definitions, several provisions at once, "at the end insert", "to the end", paragraphs inserted whole.
+- 10,548 whose amending text Lex lacks, and 9,811 amending Schedule paragraphs not placed.
+- Schedule Parts ("Sch. 2 Pt. 1 para. 3", about 1,500 records) and whole Schedules (4,795 records).

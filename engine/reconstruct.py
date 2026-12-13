@@ -68,8 +68,8 @@ def in_order(files):
         name = path.rsplit("/", 1)[-1]
         if name == "preamble.md":
             return (0,)
-        if m := re.fullmatch(r"schedule-(\d+)\.md", name):
-            return (2, int(m[1]))
+        if m := re.fullmatch(r"schedule-(\d+)([a-z]*)\.md", name):
+            return (2, int(m[1]), m[2])
         if m := re.fullmatch(r"(?:section|article)-(\d+)([a-z]*)\.md", name):
             return (1, int(m[1]), m[2], 0)
         folder = path.rsplit("/", 1)[0] + "/"  # a README: before the first section in its folder

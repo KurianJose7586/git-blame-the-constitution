@@ -22,7 +22,8 @@ from ops import FILE_ID, ORDINALS, apply_one, file_id, find, nodes  # noqa: E402
 from reconstruct import in_order, replay  # noqa: E402
 
 NAMED = re.compile(rf"(?<![\w-])(?i:(section|article)s?)\s+((?:\d+-?[A-Z]*(?:,\s*|\s+(?:and|or|to)\s+)?)+)"  # not
-                   rf"|\b((?i:{'|'.join(ORDINALS)}))\s+Schedule\b|\bthe\s+Schedule\b|\b(Preamble)\b")  # "sub-section 3"
+                   rf"|\b((?i:{'|'.join(ORDINALS)}))\s+Schedule\b|\bthe\s+Schedule\b|\b(Preamble)\b"  # "sub-section 3"
+                   r"|\bSchedule\s+(\d+[A-Z]*)\b")  # the UK's "Schedule 2"
 
 
 FOLDER = re.compile(r"\b(?i:after|before)\s+(Chapter|Part)\s+([IVXL]+(?:-?[A-Z])?)\b(?:\s+of\s+Part\s+([IVXL]+[A-Z]?)\b)?")
@@ -53,7 +54,8 @@ def named(text):
                 ids |= {("s." if m[1].lower() == "section" else "art.") + n
                         for n in ([str(n) for n in range(int(a), int(b) + 1)] if b and a.isdigit() else [a])}
         else:
-            ids.add("preamble" if m[4] else f"sch.{ORDINALS.index(m[3].lower()) + 1}" if m[3] else "sch.1")
+            ids.add("preamble" if m[4] else f"sch.{m[5]}" if m[5] else f"sch.{ORDINALS.index(m[3].lower()) + 1}" if m[3]
+                    else "sch.1")
     return ids
 
 

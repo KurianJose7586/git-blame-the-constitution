@@ -65,5 +65,40 @@ def test_omissions_and_whole_provisions_read():
     assert read("In section 3(2), the words “or Wales” are omitted.") == [{"op": "OMIT_WORDS", "target": "s.3(2)", "text": "or Wales"}]
     assert read("In section 11, for subsection (5) substitute—", ["(5) New words."]) == [
         {"op": "SUBSTITUTE_NODE", "target": "s.11(5)", "block": "(5) New words."}]
+    assert read("In section 5(1), for the words from “a fee” to “clerk” substitute “nothing”.") == [
+        {"op": "SUBSTITUTE_WORDS", "target": "s.5(1)", "old": "a fee", "new": "nothing", "to": "clerk"}]
+    assert read("In section 9, for “the Board” (in both places) substitute “the Authority”.")[0]["every"] is True
+    assert read("In section 9, omit “in England” in both places.")[0]["every"] is True
+    assert uk.lex.read([(0, None, "Section 9(2) is amended as follows.", None), (0, None, "For “A” substitute “B”.", None)]) == [
+        {"op": "SUBSTITUTE_WORDS", "target": "s.9(2)", "old": "A", "new": "B"}]  # the lines after are inside s.9(2)
     for unread in ("In section 14, omit subsection (2)(d) and (e).", "In section 14, omit subsections (3) and (4)."):
         assert read(unread) is None  # more than one provision: not read, rather than half read
+
+
+SCHEDULES = """<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation"><Body/><Schedules>
+<Schedule IdURI="http://www.legislation.gov.uk/id/ukpga/1996/18/schedule/2"><Number>SCHEDULE 2</Number><TitleBlock><Title>Transitional <Addition>provisions</Addition></Title></TitleBlock><ScheduleBody>
+<BlockAmendment><Schedule><Number>SCHEDULE 9</Number><ScheduleBody/></Schedule></BlockAmendment>
+<P1 IdURI="http://www.legislation.gov.uk/id/ukpga/1996/18/schedule/2/paragraph/7"><Pnumber>7</Pnumber><P1para>
+<P2><Pnumber>1</Pnumber><P2para><Text>A fee is payable.</Text></P2para></P2><P2><Pnumber>2</Pnumber><P2para><Text>. . .</Text></P2para></P2>
+</P1para></P1>
+<P1 IdURI="http://www.legislation.gov.uk/id/ukpga/1996/18/schedule/2/paragraph/8"><Pnumber>8</Pnumber><P1para><Text>. . .</Text></P1para></P1>
+</ScheduleBody></Schedule></Schedules></Legislation>"""
+
+
+def test_a_schedule_paragraph_reads_as_its_own_file():
+    at = uk.ids(SCHEDULES, "ukpga/1996/18")
+    assert set(at) == {("2", "7"), ("2", "8")}
+    title, p1 = uk.section(SCHEDULES, "ukpga/1996/18", ("2", "7"), at)  # its Schedule's heading, not the one quoted
+    seven = uk.text_of(("2", "7"), title, uk.clml_rows(p1))
+    assert seven == "# SCHEDULE 2 Transitional provisions\n\n- 7. \n  - (1) A fee is payable.\n"
+    title, p1 = uk.section(SCHEDULES, "ukpga/1996/18", ("2", "8"), at)
+    eight = uk.text_of(("2", "8"), title, uk.clml_rows(p1))  # all dots: omitted, the Schedule's heading left
+    path = uk.path_of(("2", "8"))
+    assert uk.chain(path, eight.replace("\n\n", "\n\n- 8. Old.\n"), eight, [{"ops": [{"op": "OMIT_NODE", "target": "sch.2(8)"}]}])
+    assert uk.lex.read([(0, None, "Schedule 2 to the 1996 Act is amended as follows.", None),
+                        (0, None, "In paragraph 7, in sub-paragraph (1), for “A fee” substitute “No fee”.", None)]) == [
+        {"op": "SUBSTITUTE_WORDS", "target": "sch.2(7)(1)", "old": "A fee", "new": "No fee"}]
+    assert uk.lex.read([(0, None, "In Schedule 17A (leases), paragraph 3 (fixed terms) is amended as follows.", None),
+                        (0, None, "In sub-paragraph (4), omit “X”.", None)]) == [{"op": "OMIT_WORDS", "target": "sch.17A(3)(4)", "text": "X"}]
+    assert uk.lex.read([(0, None, "In paragraph 16(1) of Schedule 7, omit “X”.", None)])[0]["target"] == "sch.7(16)(1)"
+    assert uk.lex.target("Sch. 2 para. 7(1)") == "sch.2(7)(1)" and uk.lex.target("Sch. para. 3") == "sch.1(3)"

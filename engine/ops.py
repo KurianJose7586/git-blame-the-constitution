@@ -17,7 +17,7 @@ SCHEMA = json.loads(Path(__file__).with_name("ops.schema.json").read_text(encodi
 OPS = {s["properties"]["op"]["const"]: s for s in SCHEMA["items"]["oneOf"]}  # the schema is the one list of ops
 ITEM = re.compile(r"^( *)- (.*)$")
 LABEL = re.compile(r"^\(([0-9]+[A-Z]*|[a-z]{1,6}|[A-Z])\)(?:\s|$)|^([0-9]+[A-Z]*)\.\s")  # "(2)" alone: "(2)(a) ..."
-FILE_ID = re.compile(r"^(preamble|art\.\d+[A-Z]*|s\.\d+[A-Z]*|sch\.\d+)")
+FILE_ID = re.compile(r"^(preamble|art\.\d+[A-Z]*|s\.\d+[A-Z]*|sch\.\d+[A-Z]*)")  # sch.1A: a UK Schedule inserted
 
 
 class EditError(ValueError):

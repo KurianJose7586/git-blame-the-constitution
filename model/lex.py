@@ -83,15 +83,17 @@ def section_file(number, title, text):
     return layout(number, title, rows(text))
 
 
-def layout(number, title, found):
-    """section_file() from rows as rows() gives them (model/uk.py reads them from legislation.gov.uk's XML)."""
-    out, items = [f"# {number}. {tidy(title)}".rstrip(), ""], False
+def layout(number, title, found, head=None):
+    """section_file() from rows as rows() gives them (model/uk.py reads them from legislation.gov.uk's XML, and
+    gives a Schedule paragraph's file its own heading line)."""
+    out, items = [head or f"# {number}. {tidy(title)}".rstrip(), ""], False
     for depth, label, words in found:
         if label is None and words.lstrip().startswith(("#", "*")):
             return None
         if label or items:  # words after a list: an unlabelled provision at the list's depth
             items = True
-            out.append(f"{'  ' * depth}- {f'({label}) ' if label and label != '-' else ''}{tidy(words)}")
+            mark = "" if not label or label == "-" else f"{label} " if label.endswith(".") else f"({label}) "  # "7.": a
+            out.append(f"{'  ' * depth}- {mark}{tidy(words)}")  # Schedule's paragraph
         else:
             out.append(tidy(words))
     text = "\n".join(out) + "\n"
@@ -110,9 +112,16 @@ def provision(cited):
     return m and (FILES[m[1]], m[2], re.findall(r"\(([0-9A-Za-z]+)\)", m[3]))
 
 
+SCHEDULED = re.compile(r"Sch\.(?: (\d+[A-Z]*))? para\. (\d+[A-Z]*)((?:\([0-9A-Za-z]+\))*)")  # "Sch. 1 para. 5(2)": changed
+
+
 def target(cited):
-    p = provision(cited)
-    return p and p[0] == "section" and f"s.{p[1]}" + "".join(f"({x})" for x in p[2])
+    """The executor's target for a change record's provision: "s. 46(6)" is s.46(6), "Sch. 1 para. 5(2)" sch.1(5)(2)
+    (the Schedule 1 when the Act's one Schedule has no number)."""
+    if p := provision(cited):
+        return p[0] == "section" and f"s.{p[1]}" + "".join(f"({x})" for x in p[2])
+    m = SCHEDULED.fullmatch(cited or "")
+    return m and f"sch.{m[1] or 1}({m[2]}){m[3]}"
 
 
 def overlaps(a, b):
@@ -121,8 +130,17 @@ def overlaps(a, b):
 
 def changed(r):
     """(Act, section) a record changes, for a section of a revised Act; else None."""
-    if (r["changed_legislation"] or "").split("/")[0] in PRIMARY and target(r["changed_provision"]):
-        return r["changed_legislation"], provision(r["changed_provision"])[1]
+    if (r["changed_legislation"] or "").split("/")[0] in PRIMARY and (p := provision(r["changed_provision"])) and p[0] == "section":
+        return r["changed_legislation"], p[1]
+
+
+def changed_key(r):
+    """changed(), or for a paragraph of a revised Act's Schedule (Act, (Schedule, paragraph)): model/uk.py keeps
+    each Schedule paragraph apart, as it keeps each section."""
+    if c := changed(r):
+        return c
+    if (r["changed_legislation"] or "").split("/")[0] in PRIMARY and (m := SCHEDULED.fullmatch(r["changed_provision"] or "")):
+        return r["changed_legislation"], (m[1] or "1", m[2])
 
 
 SCHEDULE = re.compile(r"[Ss]ch\.(?: (\d+[A-Z]*))? para\. (\d+)((?:\([0-9A-Za-z]+\))*)")  # "Sch. 6 para. 6(6)"
@@ -244,26 +262,42 @@ NODE = re.compile(rf"\b(?P<position>after|before)\s+{KIND}\s+\((?P<label>[0-9A-Z
                   rf"(?:\s*\([^)]*\))?,?\s+{INSERTED}\s*—$", re.I)  # "after paragraph (b) (and before the “and”) insert—"
 AT_END = re.compile(rf"\bat\s+the\s+end(?:\s+of\s+{KIND}\s+(?P<labels>(?:\([0-9A-Za-z]+\))+))?(?:\s*\([^)]*\))?,?\s+"
                     rf"(?:{INSERTED}|add|there\s+(?:is|are|shall\s+be)\s+added)\s*—$", re.I)
-SUBSTITUTE = re.compile(r"\bfor\s+(?:the\s+words?\s+)?“(?P<old>[^”]+)”,?\s+(?:substitute|there\s+(?:is|are|shall\s+be)\s+"
-                        r"substituted(?:\s+the\s+words?)?)\s+“(?P<new>[^”]+)”", re.I)
 INSERT = re.compile(rf"\b(?P<position>after|before)\s+(?:the\s+words?\s+)?“(?P<anchor>[^”]+)”,?\s+{INSERTED}"
                     r"(?:\s+the\s+words?)?\s+“(?P<text>[^”]+)”", re.I)
-FOR_NODE = re.compile(rf"\bfor\s+(?:{KIND}\s+(?P<labels>(?:\([0-9A-Za-z]+\))+)|section\s+\d+[A-Z]*)(?:\s*\([^)]*\))*,?\s+"
+SCHED = re.compile(r"^(?:[Ii]n\s+)?(?:[Pp]aragraph\s+(?P<para>\d+[A-Z]*)(?P<plabels>(?:\([0-9A-Za-z]+\))*)\s+of\s+)?(?:Schedule\s+(?P<n>\d+[A-Z]*)|"
+                   r"the\s+Schedule)\b")  # "In paragraph 5(2) of Schedule 1", "Schedule 1 is amended", "In the Schedule"
+BARE = r"paragraph\s+(?P<bare>\d+[A-Z]*(?:\([0-9A-Za-z]+\))*)"  # a Schedule's paragraph: "paragraph 5(2)"
+IN_BARE = re.compile(rf"\b(?:[Ii]n\s+{BARE}(?![\w(]|\s+of\s+(?:the\s+)?Schedule)|{BARE.replace('bare', 'amended')}(?:\s*\([^()]*\))?\s+"
+                     r"(?:is|shall\s+be)\s+amended\b)")  # "in paragraph 5(2)", "paragraph 2 is amended as follows"
+AMENDED = re.compile(r"\b(?:is|shall\s+be)\s+amended\b")  # "In Schedule 4A, paragraph 2 is amended as follows."
+FOR_NODE = re.compile(rf"\bfor\s+(?:{KIND}\s+(?P<labels>(?:\([0-9A-Za-z]+\))+)|{BARE}|section\s+\d+[A-Z]*)(?:\s*\([^)]*\))*,?\s+"
                       r"(?:substitute|there\s+(?:is|are|shall\s+be)\s+substituted)\s*—$", re.I)  # "for subsection (4) substitute—"
-EVERY = r"(?P<every>\s*\(in\s+(?:both|each|all)\s+places?[^)]*\)|,?\s+(?:in\s+each\s+place|wherever)\s+(?:it|they)\s+occurs?)?"
+EVERY = (r"(?P<every>\s*\(in\s+(?:both|each|all)\s+(?:the\s+)?places?[^)]*\)|,?\s+(?:in\s+(?:both|each|all)\s+(?:the\s+)?places?"
+         r"(?:\s+where\s+(?:it|they)\s+occurs?)?|(?:in\s+each\s+place|wherever)\s+(?:it|they)\s+occurs?),?)?")
+SUBSTITUTE = re.compile(r"\bfor\s+(?:the\s+words?\s+)?(?:from\s+“(?P<old>[^”]+)”\s+to\s+“(?P<to>[^”]+)”|“(?P<one>[^”]+)”)" + EVERY
+                        + r",?\s+(?:substitute|there\s+(?:is|are|shall\s+be)\s+substituted(?:\s+the\s+words?)?)\s+“(?P<new>[^”]+)”",
+                        re.I)  # 'for the words from “A” to “B” substitute “C”', 'for “X” (in both places) substitute “Y”'
 OMIT = re.compile(r"\b(?:omit|leave\s+out)\s+(?:the\s+words?\s+)?(?:from\s+“(?P<text>[^”]+)”\s+to\s+“(?P<to>[^”]+)”|"
                   r"(?P<list>“[^”]+”(?:(?:,|,?\s+and|,?\s+or)\s+“[^”]+”)*))" + EVERY, re.I)  # 'omit “X” and “Y”'
 OMITTED = re.compile(r"(?:\bthe\s+words?\s+)?(?:from\s+“(?P<text>[^”]+)”\s+to\s+“(?P<to>[^”]+)”|“(?P<list>[^”]+)”)" + EVERY
                      + r",?\s+(?:is|are|shall\s+be)\s+(?:omitted|repealed|left\s+out)\b", re.I)  # '“X” is omitted'
-GONE = re.compile(rf"\b(?:(?:omit|repeal)\s+(?:{KIND}\s+(?P<labels>(?:\([0-9A-Za-z]+\))+)|section\s+\d+[A-Z]*(?:\([0-9A-Za-z]+\))*)"
+GONE = re.compile(rf"\b(?:(?:omit|repeal)\s+(?:{KIND}\s+(?P<labels>(?:\([0-9A-Za-z]+\))+)|{BARE}|section\s+\d+[A-Z]*(?:\([0-9A-Za-z]+\))*)"
                   rf"|{KIND}\s+(?P<passive>(?:\([0-9A-Za-z]+\))+)\s+(?:is|shall\s+be)\s+(?:omitted|repealed)\b"
+                  rf"|{BARE.replace('bare', 'pbare')}\s+(?:is|shall\s+be)\s+(?:omitted|repealed)\b"
                   r"|section\s+\d+[A-Z]*(?:\([0-9A-Za-z]+\))*(?:\s+of\s+(?:the\s+)?[^,()]+?)?(?:\s*\([^)]*\))?\s+(?:is|shall\s+be)\s+"
-                  r"(?:omitted|repealed)\b)(?![0-9A-Za-z]|\s*(?:(?:,|and|or|to)\s*)?\([0-9A-Za-z]+\))", re.I)  # "omit subsection (6)", "section 69 is repealed"
+                  r"(?:omitted|repealed)\b)(?![0-9A-Za-z]|\s*(?:(?:,|and|or|to)\s*)?\([0-9A-Za-z]+\)|\s*(?:,|and|or|to)\s+\d)", re.I)  # "omit subsection (6)", "section 69 is repealed"
+DESCRIBED = re.compile(r"\((?:as\s+|which\s+(?:was|were|is|are)\s+)?(?:inserted|substituted|added|amended)\s+by\b[^()]*(?:\([^()]*\)[^()]*)*\)",
+                       re.I)  # "(inserted by section 109(2) of LURA 2023)": a description, not an instruction
 VERB = re.compile(r"\b(?:substitute|insert|omit|repeal|leave out|add|substituted|inserted|omitted|repealed|added)\b", re.I)
 
 
 def unquote(text):
     return re.sub(r"“[^”]*”", " ", text)
+
+
+def cite(bare):
+    """A Schedule paragraph as a target's labels: "5(2)" is (5)(2)."""
+    return bare and re.sub(r"^(\d+[A-Z]*)", r"(\1)", bare)
 
 
 def read(lines):
@@ -272,16 +306,25 @@ def read(lines):
     insert—"); where, from "In section 40", "in subsection (9)" and the lines leading into it. Also read, for
     model/uk.py only (this file can't undo them): words omitted ('omit “X”', 'omit the words from “A” to “B”', '“X” is
     omitted'), one provision omitted or repealed ("omit subsection (6)", "section 69 is repealed"), and one provision
-    substituted ("for subsection (4) substitute—"). More than one provision at once isn't read."""
+    substituted ("for subsection (4) substitute—"). More than one provision at once isn't read. Places are sections
+    or Schedule paragraphs ("In paragraph 5(2) of Schedule 1", "Schedule 4 is amended as follows", then "in paragraph
+    3"); a place in an "is amended as follows" line holds for the lines after it."""
     ops, file, context = [], None, []
     for depth, _, words, block in lines:
         plain = unquote(words)
-        if m := SECTION.search(plain):
+        m = min(filter(None, (SECTION.search(plain), SCHED.search(plain))), key=lambda m: m.start(),
+                default=None)  # a Schedule only where an instruction starts, not "(which introduces Schedule 5)"
+        if m and m.re is SECTION:
             file = f"s.{m[1]}"
             here = "".join(f"({x})" for x in re.findall(r"\((\w+)\)", m[2]))
+        elif m:  # a Schedule: "In paragraph 5 of Schedule 1", "Schedule 1 is amended as follows"
+            file, here = f"sch.{m['n'] or 1}", cite(m["para"] and m["para"] + m["plabels"]) or ""
         else:
             here = ""
-        here += "".join(m[1] for m in WHERE.finditer(plain))
+        locs = [(m.start(), m[1]) for m in WHERE.finditer(plain)]
+        if file and file.startswith("sch."):  # "In paragraph 5, in sub-paragraph (2)": (5)(2)
+            locs += [(m.start(), cite(m["bare"] or m["amended"])) for m in IN_BARE.finditer(plain)]
+        here += "".join(loc for _, loc in sorted(locs))
         context = [(d, loc) for d, loc in context if d < depth]
         where = f"{file}{''.join(loc for _, loc in context)}{here}"
         found = []
@@ -292,13 +335,14 @@ def read(lines):
             elif m := AT_END.search(plain):
                 found.append({"op": "ADD_AT_END", "target": where + (m["labels"] or ""), "block": "\n".join(block)})
             elif m := FOR_NODE.search(plain):
-                found.append({"op": "SUBSTITUTE_NODE", "target": where + (m["labels"] or ""), "block": "\n".join(block)})
+                found.append({"op": "SUBSTITUTE_NODE", "target": where + (m["labels"] or cite(m["bare"]) or ""), "block": "\n".join(block)})
             else:
                 return None
             places, extra = [""], 0
         else:
             places = [f"({x})" for x in re.findall(r"\((\w+)\)", m[1])] if (m := EACH.search(plain)) else [""]
-            found += [{"op": "SUBSTITUTE_WORDS", "target": where + p, "old": m["old"], "new": m["new"]}
+            found += [{"op": "SUBSTITUTE_WORDS", "target": where + p, "old": m["old"] or m["one"], "new": m["new"],
+                       **({"to": m["to"]} if m["to"] else {}), **({"every": True} if m["every"] else {})}
                       for m in SUBSTITUTE.finditer(words) for p in places]
             found += [{"op": "INSERT_WORDS", "target": where + p, "position": m["position"].lower(),
                        "anchor": m["anchor"], "text": m["text"]} for m in INSERT.finditer(words) for p in places]
@@ -310,11 +354,13 @@ def read(lines):
             gone = [m for m in GONE.finditer(plain)]
             if gone and places != [""]:
                 return None
-            found += [{"op": "OMIT_NODE", "target": where + (m["labels"] or m["passive"] or "")} for m in gone]
-        if len(found) != (len(VERB.findall(plain)) + extra) * len(places) or found and not file:  # not read: no guessing
+            found += [{"op": "OMIT_NODE", "target": where + (m["labels"] or m["passive"] or cite(m["bare"] or m["pbare"]) or "")} for m in gone]
+        if len(found) != (len(VERB.findall(DESCRIBED.sub(" ", plain))) + extra) * len(places) or found and not file:  # not read: no guessing
             return None
         if not found and words.rstrip().endswith("—"):
             context.append((depth, here))
+        elif not found and file and AMENDED.search(plain):  # "Section 9(2) is amended as follows": the lines after
+            file += here  # are inside s.9(2)
         ops += found
     return ops or None
 
