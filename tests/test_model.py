@@ -33,8 +33,9 @@ def test_the_system_asks_a_served_model_under_the_grammar(monkeypatch):
     class Server(BaseHTTPRequestHandler):
         def do_POST(self):
             seen.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
-            answer = json.dumps({"choices": [{"message": {"content": "[]"}}]}).encode()
-            self.send_response(200)
+            too_long = len(seen) == 3
+            answer = b"input too long" if too_long else json.dumps({"choices": [{"message": {"content": "[]"}}]}).encode()
+            self.send_response(400 if too_long else 200)
             self.send_header("Content-Length", str(len(answer)))
             self.end_headers()
             self.wfile.write(answer)
@@ -51,9 +52,13 @@ def test_the_system_asks_a_served_model_under_the_grammar(monkeypatch):
         assert sanshodhan.system(SOURCE) == "[]"
         monkeypatch.setenv("SANSHODHAN_GRAMMAR", "none")
         sanshodhan.system(SOURCE)
+        assert sanshodhan.system(SOURCE).startswith("refused: 400")  # scored as invalid, not a crash
     finally:
         server.shutdown()
-    (path, body), (_, free) = seen
+        server.server_close()
+    with pytest.raises(OSError):  # no server: the run stops rather than scoring every item invalid
+        sanshodhan.system(SOURCE)
+    (path, body), (_, free), _ = seen
     assert path == "/v1/chat/completions" and body["model"] == "tiny" and body["seed"] == 7 and body["temperature"] == 0
     assert body["response_format"]["json_schema"]["schema"]["$defs"]["target"]["enum"] == sanshodhan.ids(SOURCE)
     assert "response_format" not in free

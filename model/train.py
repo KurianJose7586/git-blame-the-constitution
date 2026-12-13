@@ -6,8 +6,10 @@ mixture of model/mix.py's files (E7: UK; UK and silver; all of them).
 
 The adapter is saved in OUT, for vLLM to serve (vllm serve BASE --enable-lora --lora-modules sanshodhan-v0=OUT) and
 model/sanshodhan.py to ask; --full trains every weight instead, decision 7's fallback. An example longer than
---max-length tokens is left out, not cut: TRL would cut its end, which is the operations. Without a GPU it runs on
-the CPU, which is for checking the script on a tiny model, not for training.
+--max-length tokens is left out, not cut: TRL would cut its end, which is the operations. It trains in bfloat16 on
+an Ampere GPU or newer (the DGX's H200), in float16 on an older one (Kaggle's T4s), and on the CPU without a GPU,
+which is for checking the script on a tiny model, not for training. On several GPUs, start it with
+torchrun --nproc_per_node N model/train.py ...
 """
 import argparse
 
@@ -48,11 +50,16 @@ def main(argv=None):
         data[name] = data[name].filter(fits)
         print(f"{name}: {len(data[name]):,} examples, {before - len(data[name]):,} longer than {a.max_length} tokens left out")
 
+    gpu = torch.cuda.is_available()
+    bf16 = gpu and torch.cuda.get_device_capability()[0] >= 8  # not is_bf16_supported(): it says yes to emulation
+    dtype = torch.bfloat16 if bf16 else torch.float16 if gpu else torch.float32
     args = SFTConfig(output_dir=a.out, max_length=a.max_length, num_train_epochs=a.epochs, max_steps=a.max_steps,
                      learning_rate=a.lr if not a.full else a.lr / 10, per_device_train_batch_size=a.batch,
                      gradient_accumulation_steps=a.accumulate, gradient_checkpointing=True, warmup_steps=0.03,
                      completion_only_loss=True, eval_strategy="steps" if a.val else "no", eval_steps=500,
-                     save_strategy="epoch", use_cpu=not torch.cuda.is_available(), seed=27)
+                     save_strategy="epoch", use_cpu=not gpu, bf16=bf16, fp16=gpu and not bf16, seed=27,
+                     model_init_kwargs={"dtype": dtype}, gradient_checkpointing_kwargs={"use_reentrant": False},
+                     ddp_find_unused_parameters=False)
     lora = None if a.full else LoraConfig(r=a.rank, lora_alpha=2 * a.rank, target_modules="all-linear", task_type="CAUSAL_LM")
     trainer = SFTTrainer(model=a.base, args=args, train_dataset=data["train"], eval_dataset=data.get("val"),
                          processing_class=tokenizer, peft_config=lora)

@@ -15,6 +15,7 @@ import copy
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from functools import lru_cache
 from pathlib import Path
@@ -66,5 +67,8 @@ def system(source):
     body |= json.loads(env.get("SANSHODHAN_EXTRA", "{}"))
     headers = {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {env['SANSHODHAN_KEY']}"} if env.get("SANSHODHAN_KEY") else {})
     request = urllib.request.Request(env["SANSHODHAN_URL"].rstrip("/") + "/chat/completions", json.dumps(body).encode(), headers)
-    with urllib.request.urlopen(request, timeout=600) as response:
-        return json.load(response)["choices"][0]["message"]["content"]
+    try:
+        with urllib.request.urlopen(request, timeout=600) as response:
+            return json.load(response)["choices"][0]["message"]["content"]
+    except urllib.error.HTTPError as e:  # the server's refusal (an input past its context) scores as an invalid
+        return f"refused: {e.code} {e.read()[:300]!r}"  # output; a server that isn't there still stops the run
