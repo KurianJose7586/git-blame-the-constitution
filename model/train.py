@@ -1,0 +1,64 @@
+"""Sanshodhan v0's fine-tune (M2.md T27, decision 7): LoRA on the base model, the loss on the operations alone, on a
+mixture of model/mix.py's files (E7: UK; UK and silver; all of them).
+
+    uv run --no-project --with trl --with peft --with datasets model/train.py Qwen/Qwen3-1.7B out/models/uk \\
+        out/train/uk.train.jsonl out/train/uk-rebuilt.train.jsonl --val out/train/uk.val.jsonl
+
+The adapter is saved in OUT, for vLLM to serve (vllm serve BASE --enable-lora --lora-modules sanshodhan-v0=OUT) and
+model/sanshodhan.py to ask; --full trains every weight instead, decision 7's fallback. An example longer than
+--max-length tokens is left out, not cut: TRL would cut its end, which is the operations. Without a GPU it runs on
+the CPU, which is for checking the script on a tiny model, not for training.
+"""
+import argparse
+
+import torch
+from datasets import load_dataset
+from peft import LoraConfig
+from transformers import AutoTokenizer
+from trl import SFTConfig, SFTTrainer
+
+
+def tokens(tokenizer, record):
+    """An example's length in tokens, as the trainer will see it. return_dict=False: transformers 5 returns a dict by
+    default, whose len() is its number of keys."""
+    return len(tokenizer.apply_chat_template(record["prompt"] + record["completion"], tokenize=True, return_dict=False))
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("base", help="the base model, a Hugging Face ID or a folder")
+    p.add_argument("out")
+    p.add_argument("train", nargs="+", help="model/mix.py's training files: the mixture")
+    p.add_argument("--val", nargs="*", default=[])
+    p.add_argument("--max-length", type=int, default=4096)
+    p.add_argument("--epochs", type=float, default=1)
+    p.add_argument("--max-steps", type=int, default=-1)
+    p.add_argument("--lr", type=float, default=2e-4)
+    p.add_argument("--batch", type=int, default=4)
+    p.add_argument("--accumulate", type=int, default=8)
+    p.add_argument("--rank", type=int, default=16)
+    p.add_argument("--full", action="store_true")
+    a = p.parse_args(argv)
+
+    tokenizer = AutoTokenizer.from_pretrained(a.base)
+    fits = lambda r: tokens(tokenizer, r) <= a.max_length
+    data = load_dataset("json", data_files={"train": a.train, **({"val": a.val} if a.val else {})})
+    for name in data:
+        before = len(data[name])
+        data[name] = data[name].filter(fits)
+        print(f"{name}: {len(data[name]):,} examples, {before - len(data[name]):,} longer than {a.max_length} tokens left out")
+
+    args = SFTConfig(output_dir=a.out, max_length=a.max_length, num_train_epochs=a.epochs, max_steps=a.max_steps,
+                     learning_rate=a.lr if not a.full else a.lr / 10, per_device_train_batch_size=a.batch,
+                     gradient_accumulation_steps=a.accumulate, gradient_checkpointing=True, warmup_steps=0.03,
+                     completion_only_loss=True, eval_strategy="steps" if a.val else "no", eval_steps=500,
+                     save_strategy="epoch", use_cpu=not torch.cuda.is_available(), seed=27)
+    lora = None if a.full else LoraConfig(r=a.rank, lora_alpha=2 * a.rank, target_modules="all-linear", task_type="CAUSAL_LM")
+    trainer = SFTTrainer(model=a.base, args=args, train_dataset=data["train"], eval_dataset=data.get("val"),
+                         processing_class=tokenizer, peft_config=lora)
+    trainer.train()
+    trainer.save_model(a.out)
+
+
+if __name__ == "__main__":
+    main()

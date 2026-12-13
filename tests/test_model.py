@@ -1,0 +1,84 @@
+"""M2.md T26 and T27: the prompt, the grammar and the training sets, without a model."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+import mix
+import sanshodhan
+
+SOURCE = """MODIFICATIONS OF ENACTMENTS
+(2) In section 5(1), for “predeceased” substitute “failed to survive”.
+---
+s.4\t# 4. Earlier.
+s.5\t# 5. Representation.
+s.5(1)\t- (1) Where a person has predeceased the intestate, his issue take.
+s.5(2)\t- (2) The issue's right is postponed."""
+
+
+def test_targets_are_held_to_the_ids_shown():
+    assert sanshodhan.ids(SOURCE) == ["s.4", "s.5", "s.5(1)", "s.5(2)", "s.4/heading", "s.5/heading"]
+    enum = sanshodhan.schema(SOURCE)
+    assert enum["$defs"]["target"] == {"enum": sanshodhan.ids(SOURCE)} and "enum" not in sanshodhan.SCHEMA["$defs"]["target"]
+    assert "pattern" in sanshodhan.schema(SOURCE, "schema")["$defs"]["target"]
+    chat = sanshodhan.messages(SOURCE, [("in", "[]")])
+    assert [m["role"] for m in chat] == ["system", "user", "assistant", "user"] and chat[-1]["content"] == SOURCE
+    assert "SUBSTITUTE_WORDS: target, old, new" in sanshodhan.INSTRUCTION
+
+
+def test_the_system_asks_a_served_model_under_the_grammar(monkeypatch):
+    seen = []
+
+    class Server(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            answer = json.dumps({"choices": [{"message": {"content": "[]"}}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(answer)))
+            self.end_headers()
+            self.wfile.write(answer)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("SANSHODHAN_URL", f"http://127.0.0.1:{server.server_port}/v1/")
+    monkeypatch.setenv("SANSHODHAN_MODEL", "tiny")
+    monkeypatch.setenv("SANSHODHAN_EXTRA", '{"seed": 7}')
+    try:
+        assert sanshodhan.system(SOURCE) == "[]"
+        monkeypatch.setenv("SANSHODHAN_GRAMMAR", "none")
+        sanshodhan.system(SOURCE)
+    finally:
+        server.shutdown()
+    (path, body), (_, free) = seen
+    assert path == "/v1/chat/completions" and body["model"] == "tiny" and body["seed"] == 7 and body["temperature"] == 0
+    assert body["response_format"]["json_schema"]["schema"]["$defs"]["target"]["enum"] == sanshodhan.ids(SOURCE)
+    assert "response_format" not in free
+
+
+def test_training_sets_leave_out_held_out_instruments_and_duplicates(monkeypatch):
+    out, held = "ukpga/2001/1", next(f"uksi/2020/{n}" for n in range(1, 999) if mix.held_out(f"uksi/2020/{n}"))
+    one = lambda act, section="s/1", **kw: {"act": act, "section": section, "law": "ukpga/1990/1", "input": "x", "output": "[]", **kw}
+    files = {"uk-versions.jsonl": [one(out), one(held)], "uk.jsonl": [one(out), one(out, "s/2"), one(held, "s/2")],
+             "ibc.jsonl": [one("2018-amendment", law="ibc")], "arbitration.jsonl": [], "pocso.jsonl": [],
+             "synthetic.jsonl": [one("", half="template"), one("", half="paraphrase")]}
+    monkeypatch.setattr(mix, "rows", lambda name: files[name])
+    got = mix.sources()
+    assert [(k, r["section"]) for k, r in got["uk"]] == [(out, "s/1")]
+    assert [(k, r["section"]) for k, r in got["uk-rebuilt"]] == [(out, "s/2")]  # s/1 is official already
+    assert [k for k, _ in got["silver"]] == ["ibc/2018-amendment"] and len(got["synthetic"]) == 1
+
+
+def test_lengths_are_counted_in_tokens_not_dict_keys():
+    train = pytest.importorskip("train", reason="model/train.py needs trl, peft and datasets")
+
+    class Tokenizer:  # apply_chat_template with return_dict=False gives the token IDs
+        def apply_chat_template(self, chat, tokenize, return_dict):
+            assert tokenize and return_dict is False
+            return " ".join(m["content"] for m in chat).split()
+
+    record = {"prompt": [{"role": "user", "content": "a b c"}], "completion": [{"role": "assistant", "content": "[]"}]}
+    assert train.tokens(Tokenizer(), record) == 4

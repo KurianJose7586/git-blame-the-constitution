@@ -24,7 +24,7 @@
     ]
   },
   "$defs": {
-    "target": {"type": "string", "pattern": "^(preamble|art\\.\\d+[A-Z]*|s\\.\\d+[A-Z]*|sch\\.\\d+)(/heading|(\\([0-9A-Za-z]+\\)|/(proviso|explanation|para)([2-9]|[1-9]\\d+)?)*)$", "description": "A file, then labels and unlabelled provisions (the second proviso is /proviso2, the first has no number); /heading only on a whole file"},
+    "target": {"type": "string", "pattern": "^(preamble|art\\.\\d+[A-Z]*|s\\.\\d+[A-Z]*|sch\\.\\d+[A-Z]*)(/heading|(\\([0-9A-Za-z]+\\)|/(proviso|explanation|para)([2-9]|[1-9]\\d+)?)*)$", "description": "A file, then labels and unlabelled provisions (the second proviso is /proviso2, the first has no number); /heading only on a whole file"},
     "words": {"type": "string", "minLength": 1, "pattern": "^[^\\n]+$", "description": "Words within one line"},
     "last": {"type": "boolean", "description": "The last occurrence only: \"occurring at the end\""},
     "to": {"type": "string", "minLength": 1, "pattern": "^[^\\n]+$", "description": "The portion's last words: \"the portion beginning with 'old' and ending with 'to'\", within one line"},
