@@ -883,3 +883,47 @@ The regex baseline scores 0% of 1,102 exact, empty outputs as before.
   Transformers 5's `apply_chat_template` returns a dict by default, so counting tokens with `len()` would have counted its keys and let everything through. That is tested with a stub tokenizer. **Not yet run on a model:** it needs a base model's weights, which the next step is to download.
 
 **A note for E7:** the synthetic half is drawn from the current Constitution, among other trees. That text contains the after-text of the 80th to 106th amendments IndiaAmend-200 tests. A model trained on synthetic data has seen those articles as they stand now, but not the amending provisions or their operations. Decision 1 planned synthetic data on the Constitution, and E7's "plus synthetic" arm should be read with this in mind.
+
+## 2026-12-14: T27's first run, UK data alone: 99% on the UK held-out set, 51% on IndiaAmend-200
+
+E7's first arm, run on Kaggle's free GPUs with `model/kaggle.ipynb`:
+
+- Qwen3-1.7B (decision 7) with LoRA (rank 16), trained on the official and rebuilt UK examples. That is 18,044 examples, less 27 longer than 4,096 tokens, so 18,017.
+- One epoch, an effective batch of 32 and a learning rate of 2e-4, in float16 on two T4s.
+- Training took 4.6 hours. With scoring, the run used 6.3 of Kaggle's 30 weekly GPU-hours.
+- Final training loss 0.0145. Validation loss 7.3e-5 on 741 examples from instruments training didn't see.
+
+Scoring used vLLM 0.35 on a T4, which worked despite the worry about newer releases and older GPUs. It ran under the target enum (E5's default), with thinking off and one run per item. **So the Same column is 100% by construction here**, not a finding on determinism.
+
+**The UK held-out set** (1,119 items from 127 instruments; the regex baseline gets 0%): 99% exact, 99% the same words, 99% valid, 0% unintended, 99% edit F1, 2.9 seconds an item. Every miss involves SUBSTITUTE_WORDS:
+
+| Kind | Items | Exact |
+|---|---|---|
+| SUBSTITUTE_WORDS | 492 | 98% |
+| INSERT_WORDS+SUBSTITUTE_WORDS | 8 | 88% |
+| INSERT_NODE+SUBSTITUTE_WORDS | 8 | 75% |
+| ADD_AT_END+SUBSTITUTE_WORDS | 1 | 0% |
+| The other 24 kinds | 610 | 100% |
+
+Before trusting that, I checked it isn't memorised text. None of the 1,119 held-out provisions appears in training, with or without its heading. 25 gold outputs do occur verbatim among training outputs, but they are short ones (an OMIT_NODE, say), not their inputs. The split holds; what the number says is that UK amending drafting is regular enough for a 1.7B model to learn from 18,000 examples.
+
+**IndiaAmend-200**, from training on UK text alone, beside the regex baseline's row (4 Dec):
+
+| Stratum | Items | Exact | Words | Valid | Unintended | Edit F1 | Baseline exact | Baseline edit F1 |
+|---|---|---|---|---|---|---|---|---|
+| formulaic | 100 | 76% | 81% | 87% | 1% | 82% | 100% | 100% |
+| hard | 94 | 24% | 30% | 47% | 5% | 47% | 0% | 55% |
+| all | 194 | 51% | 56% | 68% | 2% | 61% | 52% | 74% |
+
+- The strata are the baseline's own (decision 3), so its 100% and 0% are by construction. The comparison isn't the gate either, which goes by the readers' label (T21) and against the 70B model (T26).
+- What it does show:
+  - On the half the baseline gets wrong by construction, the model gets 24% exact.
+  - On the half the baseline gets right, the model falls 24 points short.
+  - It changes words gold doesn't in 5% of hard items, where the baseline changes none.
+- M2.md's risk "UK drafting doesn't transfer" said the UK-only model would be far below the baseline. It isn't: 51% against 52% overall. Indian silver and synthetic data (E7's next two arms) are what should lift the formulaic half.
+- **3 of the 194 items were refused by the server** (HTTP 400) and scored invalid.
+  - One is `constitution/101 s.16`, whose input is 56,370 characters, past the 16,384-token window the notebook gave vLLM. The notebook now gives 32,768, Qwen3-1.7B's limit.
+  - The log doesn't say why the other two were refused.
+- Answers took 11.2 seconds an item, against 2.9 on the UK set. Indian inputs and answers are longer, and one T4 generates about 26 tokens a second.
+
+**For E7's third arm:** the "all" mix, 65,000 examples, would take about 16 hours on two T4s at this run's 1.09 examples a second. That is past Kaggle's 12-hour session, so it needs fewer synthetic examples or the DGX.
