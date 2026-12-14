@@ -22,6 +22,7 @@ def test_targets_are_held_to_the_ids_shown():
     enum = sanshodhan.schema(SOURCE)
     assert enum["$defs"]["target"] == {"enum": sanshodhan.ids(SOURCE)} and "enum" not in sanshodhan.SCHEMA["$defs"]["target"]
     assert "pattern" in sanshodhan.schema(SOURCE, "schema")["$defs"]["target"]
+    assert "pattern" in sanshodhan.schema(SOURCE.split("---")[0] + "---\n")["$defs"]["target"]  # no law shown
     chat = sanshodhan.messages(SOURCE, [("in", "[]")])
     assert [m["role"] for m in chat] == ["system", "user", "assistant", "user"] and chat[-1]["content"] == SOURCE
     assert "SUBSTITUTE_WORDS: target, old, new" in sanshodhan.INSTRUCTION

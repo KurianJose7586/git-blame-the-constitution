@@ -921,9 +921,47 @@ Before trusting that, I checked it isn't memorised text. None of the 1,119 held-
   - On the half the baseline gets right, the model falls 24 points short.
   - It changes words gold doesn't in 5% of hard items, where the baseline changes none.
 - M2.md's risk "UK drafting doesn't transfer" said the UK-only model would be far below the baseline. It isn't: 51% against 52% overall. Indian silver and synthetic data (E7's next two arms) are what should lift the formulaic half.
-- **3 of the 194 items were refused by the server** (HTTP 400) and scored invalid.
-  - One is `constitution/101 s.16`, whose input is 56,370 characters, past the 16,384-token window the notebook gave vLLM. The notebook now gives 32,768, Qwen3-1.7B's limit.
-  - The log doesn't say why the other two were refused.
+- **3 of the 194 items were refused by the server** (HTTP 400) and scored invalid. **Corrected 15 Dec:** I put one refusal down to `constitution/101 s.16`'s length, but it wasn't that. The next run, with 32,768 tokens, was refused on the same three. They are the three items whose input shows no law (`shown` false): `biodiversity s.2`, `competition s.2` and `waqf s.46`. The target enum is empty for them, and the server rejects an empty enum as a schema. See 15 Dec.
 - Answers took 11.2 seconds an item, against 2.9 on the UK set. Indian inputs and answers are longer, and one T4 generates about 26 tokens a second.
 
 **For E7's third arm:** the "all" mix, 65,000 examples, would take about 16 hours on two T4s at this run's 1.09 examples a second. That is past Kaggle's 12-hour session, so it needs fewer synthetic examples or the DGX.
+
+## 2026-12-15: E7's second arm, UK plus Indian silver: 56% on IndiaAmend-200
+
+This run was the same as the first in every way but its data:
+
+- The same notebook, environment, seed and settings, with the 73 silver training examples added. That is 18,090 examples once the 28 over 4,096 tokens are left out; one of those 28 is a silver example.
+- Training took 4.7 hours, and the run 6.4 GPU-hours, so this week has used about 12.7 of Kaggle's 30.
+- The silver laws (IBC, Arbitration, POCSO) aren't among IndiaAmend-200's; `model/mix.py` stops if one is. So what the 73 examples carry is Indian drafting, not the laws tested.
+
+**IndiaAmend-200**, both arms beside the regex baseline:
+
+| Stratum | Items | UK exact | UK + silver exact | Words | Valid | Unintended | Edit F1 | Baseline exact | Baseline edit F1 |
+|---|---|---|---|---|---|---|---|---|---|
+| formulaic | 100 | 76% | 83% | 83% | 91% | 0% | 83% | 100% | 100% |
+| hard | 94 | 24% | 28% | 35% | 50% | 2% | 49% | 0% | 55% |
+| all | 194 | 51% | 56% | 60% | 71% | 1% | 63% | 52% | 74% |
+
+- 73 examples, 0.4% of the training set, moved IndiaAmend-200 by 5 points:
+  - 7 on the formulaic half and 4 on the hard half, about 10 items in all;
+  - unintended changes fell from 2% to 1%, and on the hard half from 5% to 2%.
+- This arm is now 4 points above the regex baseline overall: 56% against 52%.
+- **One run per arm:** about ten items between them is a real difference only if it holds across seeds. Kaggle's quota allows a second seed of each arm if it matters for the write-up.
+
+**The UK held-out set** is unchanged at 99%. Every row by kind matches the first arm, except that the one ADD_AT_END+SUBSTITUTE_WORDS item is now right. The Indian examples cost the UK nothing.
+
+**The three refused items, and the fix.**
+
+- Both runs lost the same three items, `biodiversity s.2`, `competition s.2` and `waqf s.46`, so the comparison between the arms holds.
+- Their inputs show no law:
+  - a preamble;
+  - words replaced "wherever they occur" across a whole Act;
+  - a section placed after one the same amending Act omits.
+- With no IDs, `sanshodhan.schema` made an empty enum, and the server refused the request.
+- It now keeps the target pattern when the input shows nothing, so a model can still name `preamble` or `s.2`. Scores from now on may differ from these two arms by up to those three items.
+- The real fix is T19's input showing the law these provisions touch, as was done on 30 Nov for named Chapters and Parts.
+
+**E7's third arm** ("all", with 47,439 synthetic examples) would take about 16 hours on two T4s, past a 12-hour session. Two ways to run it:
+
+- **Kaggle:** with 10,000 synthetic examples, training takes about 7 hours and the run about 9, which fits a session and the week's quota.
+- **The DGX:** the full mix, as planned.

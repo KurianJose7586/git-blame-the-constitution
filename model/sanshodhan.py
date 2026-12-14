@@ -44,10 +44,11 @@ def ids(source):
 
 
 def schema(source, grammar="enum"):
-    """engine/ops.schema.json, its target held to the input's IDs ("enum") or left to its pattern ("schema")."""
+    """engine/ops.schema.json, its target held to the input's IDs ("enum") or left to its pattern ("schema"). An
+    input that shows no law keeps the pattern: an empty enum is a schema no server accepts."""
     out = copy.deepcopy(SCHEMA)
-    if grammar == "enum":
-        out["$defs"]["target"] = {"enum": ids(source)}
+    if grammar == "enum" and (shown := ids(source)):
+        out["$defs"]["target"] = {"enum": shown}
     return out
 
 
