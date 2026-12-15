@@ -965,3 +965,31 @@ This run was the same as the first in every way but its data:
 
 - **Kaggle:** with 10,000 synthetic examples, training takes about 7 hours and the run about 9, which fits a session and the week's quota.
 - **The DGX:** the full mix, as planned.
+
+## 2026-12-15 (later): E7's third arm, "all": 58% on IndiaAmend-200
+
+The same notebook and seed again, with 10,000 of the 47,439 synthetic examples added, sampled with seed 27 (all of them would take about 16 hours, past a Kaggle session):
+
+- 28,090 training examples once the 28 over 4,096 tokens are left out; none of the 28 is synthetic.
+- Training took 6.0 hours, and the run 7.7 GPU-hours, so this week has used about 20.4 of Kaggle's 30.
+- train_loss 0.0117, eval_loss 8.2e-5 on the UK validation set.
+- This run had the empty-enum fix: vLLM answered all 1,313 requests, none refused.
+
+**IndiaAmend-200**, all three arms beside the regex baseline (the Words to Edit F1 columns are this arm's):
+
+| Stratum | Items | UK | UK + silver | All | Words | Valid | Unintended | Edit F1 | Baseline exact | Baseline edit F1 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| formulaic | 100 | 76% | 83% | 85% | 86% | 91% | 1% | 87% | 100% | 100% |
+| hard | 94 | 24% | 28% | 30% | 36% | 56% | 2% | 56% | 0% | 55% |
+| all | 194 | 51% | 56% | 58% | 62% | 74% | 1% | 69% | 52% | 74% |
+
+- Against the second arm that is 4 more items: 2 formulaic, 2 hard.
+- **The hard gain may be the fix, not the data.** The three items the earlier arms lost are all hard, so the 2 extra hard items could be them. `eval/run.py` writes no per-item results, so this run can't tell. The formulaic gain isn't touched by the fix.
+- Validity rose more than exactness: 74% against 71%, and on the hard half 56% against 50%. Edit F1 on the hard half (56%) now matches the baseline's (55%).
+- This arm is 6 points above the regex baseline overall: 58% against 52%. On the formulaic half it is still 15 points below the baseline, which gets 100% there by construction.
+- **One run per arm, as before.** 4 items is inside what a second seed could move.
+- **The synthetic examples include the Constitution.** 2,000 of the 10,000 are random edits on the current Constitution, and IndiaAmend-200 tests 23 Constitution items (6 formulaic, 17 hard). The edits are random, not the real amendments, so no answer leaks; but the model has seen that law's text and IDs, which no other tested law gets. Scoring with `--by stratum,law` would show whether the Constitution items gain more than the rest.
+
+**The UK held-out set** stays at 99%. Every row by kind matches the second arm.
+
+**What E7 shows so far.** Each source helped on Indian items without costing UK items: 51%, then 56%, then 58%. The steps shrink, and the last is within one seed's noise and the fix. The full synthetic set, and the paraphrased half that waits for T26, need the DGX.
