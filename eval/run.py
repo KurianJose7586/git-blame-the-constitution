@@ -16,6 +16,9 @@ history (M0), whose after-text nobody derived from the baseline but which have n
     edit F1     the output's operations against the gold's, targets made canonical; items with gold operations only
     same        all --runs outputs are identical
     s/item      the system's time on the first run
+
+--save FILE keeps every item's output and scores, one JSON record a line, so a later question (the readers' label, one
+law, the items two systems disagree on) needs no second run.
 """
 import argparse
 import importlib.util
@@ -138,6 +141,7 @@ def main(argv=None):
     parser.add_argument("items", nargs="+")
     parser.add_argument("--by", default="law", help="item fields to group by, comma-separated")
     parser.add_argument("--runs", type=int, default=5, help="runs per item, for determinism")
+    parser.add_argument("--save", help="write each item's output and scores here")
     args = parser.parse_args(argv)
     system, rows = load_system(args.system), []
     for path in args.items:
@@ -146,7 +150,12 @@ def main(argv=None):
             outputs = [system(item["input"])]
             seconds = time.perf_counter() - start
             outputs += [system(item["input"]) for _ in range(args.runs - 1)]
-            rows.append({"item": item, **score(item, outputs[0]), "same": len(set(outputs)) == 1, "seconds": seconds})
+            rows.append({"item": item, "got": outputs[0], **score(item, outputs[0]), "same": len(set(outputs)) == 1, "seconds": seconds})
+    if args.save:
+        text = {"input", "targets", "before", "after"}  # the items file has them
+        Path(args.save).write_text("".join(json.dumps(
+            {**{k: v for k, v in r["item"].items() if k not in text}, **{k: v for k, v in r.items() if k != "item"}},
+            ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     print(table(rows, args.by.split(",")))
     return rows
 

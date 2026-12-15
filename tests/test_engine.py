@@ -374,7 +374,7 @@ def test_baseline_misses_rather_than_half_applies():
     assert [o["target"] for o in ops] == ["s.5(8)", "s.5(9)"]
 
 
-def test_the_harness_scores_the_law_produced():
+def test_the_harness_scores_the_law_produced(tmp_path):
     """M2.md T24: exact match on the law after the output, validity, unintended changes, and edit F1 beside them."""
     from run import main, score
     gold = [{"op": "SUBSTITUTE_WORDS", "target": "art.15(2)(a)", "old": "shops", "new": "markets"}]
@@ -387,8 +387,11 @@ def test_the_harness_scores_the_law_produced():
     assert drift["valid"] and drift["unintended"] and not drift["exact"]
     for bad in ("not JSON", '{"op": "OMIT_NODE"}', json.dumps([{**gold[0], "target": "art.99"}])):
         assert score(item, bad)["valid"] is False and score(item, bad)["unintended"] is None
-    rows = main(["regex", str(ROOT / "history" / "constitution.yaml"), str(ROOT / "history" / "rti-act.yaml"), "--runs", "1"])
+    rows = main(["regex", str(ROOT / "history" / "constitution.yaml"), str(ROOT / "history" / "rti-act.yaml"),
+                 "--runs", "1", "--save", str(tmp_path / "items.jsonl")])
     assert len(rows) == 16 and sum(r["exact"] for r in rows) == 12  # as engine/replay.py has it
+    saved = [json.loads(line) for line in (tmp_path / "items.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [(r["act"], r["got"], r["exact"]) for r in saved] == [(r["item"]["act"], r["got"], r["exact"]) for r in rows]
 
 
 def test_the_verifier_flags_what_breaks_an_invariant():

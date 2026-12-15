@@ -10,13 +10,16 @@ model/sanshodhan.py to ask; --full trains every weight instead, decision 7's fal
 an Ampere GPU or newer (the DGX's H200), in float16 on an older one (Kaggle's T4s), and on the CPU without a GPU,
 which is for checking the script on a tiny model, not for training. On several GPUs, start it with
 torchrun --nproc_per_node N model/train.py ...
+
+A run longer than a session: --stop-at STEP leaves OUT/checkpoint-STEP and no adapter; the same command with --resume
+that folder carries on to the end, the learning rate and the order of the examples as if it had never stopped.
 """
 import argparse
 
 import torch
 from datasets import load_dataset
 from peft import LoraConfig
-from transformers import AutoTokenizer
+from transformers import AutoTokenizer, TrainerCallback
 from trl import SFTConfig, SFTTrainer
 
 
@@ -24,6 +27,16 @@ def tokens(tokenizer, record):
     """An example's length in tokens, as the trainer will see it. return_dict=False: transformers 5 returns a dict by
     default, whose len() is its number of keys."""
     return len(tokenizer.apply_chat_template(record["prompt"] + record["completion"], tokenize=True, return_dict=False))
+
+
+class StopAt(TrainerCallback):
+    """By step, not by the clock: every GPU's process must stop at the same one."""
+    def __init__(self, step):
+        self.step = step
+
+    def on_step_end(self, args, state, control, **kwargs):
+        if state.global_step == self.step:
+            control.should_save = control.should_training_stop = True
 
 
 def main(argv=None):
@@ -40,6 +53,8 @@ def main(argv=None):
     p.add_argument("--accumulate", type=int, default=8)
     p.add_argument("--rank", type=int, default=16)
     p.add_argument("--full", action="store_true")
+    p.add_argument("--stop-at", type=int, help="stop at this step with a checkpoint")
+    p.add_argument("--resume", help="a checkpoint folder to carry on from")
     a = p.parse_args(argv)
 
     tokenizer = AutoTokenizer.from_pretrained(a.base)
@@ -62,9 +77,12 @@ def main(argv=None):
                      ddp_find_unused_parameters=False)
     lora = None if a.full else LoraConfig(r=a.rank, lora_alpha=2 * a.rank, target_modules="all-linear", task_type="CAUSAL_LM")
     trainer = SFTTrainer(model=a.base, args=args, train_dataset=data["train"], eval_dataset=data.get("val"),
-                         processing_class=tokenizer, peft_config=lora)
-    trainer.train()
-    trainer.save_model(a.out)
+                         processing_class=tokenizer, peft_config=lora, callbacks=[StopAt(a.stop_at)])
+    trainer.train(resume_from_checkpoint=a.resume)
+    if trainer.state.global_step < trainer.state.max_steps:
+        print(f"stopped at step {trainer.state.global_step} of {trainer.state.max_steps}: --resume its checkpoint to finish")
+    else:
+        trainer.save_model(a.out)
 
 
 if __name__ == "__main__":

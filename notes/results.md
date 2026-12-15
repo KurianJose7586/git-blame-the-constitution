@@ -968,7 +968,7 @@ This run was the same as the first in every way but its data:
 
 ## 2026-12-15 (later): E7's third arm, "all": 58% on IndiaAmend-200
 
-The same notebook and seed again, with 10,000 of the 47,439 synthetic examples added, sampled with seed 27 (all of them would take about 16 hours, past a Kaggle session):
+The same notebook and seed again, with 10,000 of the 47,439 synthetic examples added, sampled with seed 27:
 
 - 28,090 training examples once the 28 over 4,096 tokens are left out; none of the 28 is synthetic.
 - Training took 6.0 hours, and the run 7.7 GPU-hours, so this week has used about 20.4 of Kaggle's 30.
@@ -992,4 +992,12 @@ The same notebook and seed again, with 10,000 of the 47,439 synthetic examples a
 
 **The UK held-out set** stays at 99%. Every row by kind matches the second arm.
 
-**What E7 shows so far.** Each source helped on Indian items without costing UK items: 51%, then 56%, then 58%. The steps shrink, and the last is within one seed's noise and the fix. The full synthetic set, and the paraphrased half that waits for T26, need the DGX.
+**What E7 shows so far.** Each source helped on Indian items without costing UK items: 51%, then 56%, then 58%. The steps shrink, and the last is within one seed's noise and the fix. The paraphrased half waits for T26.
+
+**Corrected the same day: the full synthetic set doesn't need the DGX.**
+
+- The entries of 14 and 15 Dec put all 65,000 examples at about 16 hours, at the UK examples' speed. Synthetic ones are shorter: this run's 10,000 added 4,750 seconds of training, 0.48 seconds each against 0.93 for the rest.
+- At that rate the full mix trains in about 10.9 hours, and the whole run takes about 12.6. That is an estimate until it runs.
+- It is too near Kaggle's 12-hour session for one, so `model/kaggle.ipynb` now splits it: `model/train.py --stop-at` leaves a checkpoint at step 1,400 of about 2,050, and a second session carries on with `--resume` and scores.
+- Checked on the CPU with a tiny model, as one process and as two: the stopped and resumed run's weights equal an unbroken run's exactly. Not yet checked in float16 on the T4s.
+- `eval/run.py --save` now keeps each item's output and scores, so the next run can be read by law, by the readers' label, and item against item.
