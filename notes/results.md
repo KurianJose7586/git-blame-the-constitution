@@ -1001,3 +1001,10 @@ The same notebook and seed again, with 10,000 of the 47,439 synthetic examples a
 - It is too near Kaggle's 12-hour session for one, so `model/kaggle.ipynb` now splits it: `model/train.py --stop-at` leaves a checkpoint at step 1,400 of about 2,050, and a second session carries on with `--resume` and scores.
 - Checked on the CPU with a tiny model, as one process and as two: the stopped and resumed run's weights equal an unbroken run's exactly. Not yet checked in float16 on the T4s.
 - `eval/run.py --save` now keeps each item's output and scores, so the next run can be read by law, by the readers' label, and item against item.
+
+**16 Dec: the first of the two sessions is done, and resuming works on the T4s.**
+
+- It stopped at step 1,400 of 2,048 with its checkpoint, after 7.9 hours of training and 8.1 in all. There are no scores until the second session.
+- That is 20.4 seconds a step, so the whole mix should train in about 11.6 hours and take about 13.6 over the two sessions, not the 10.9 and 12.6 above.
+- A test in a second notebook took the checkpoint from the first one's output and trained 10 more steps, in float16 on both T4s. It started at step 1,401, and the learning rate (6.54e-5 to 6.44e-5) and the loss (about 1e-4 to 2e-5, inside the last steps' range) carried on from the first session's. It doesn't show that the weights match an unbroken run's; only the CPU check does that.
+- The second session waits for Kaggle's weekly quota, which resets on 19 Dec.
