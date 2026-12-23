@@ -1008,3 +1008,30 @@ The same notebook and seed again, with 10,000 of the 47,439 synthetic examples a
 - That is 20.4 seconds a step, so the whole mix should train in about 11.6 hours and take about 13.6 over the two sessions, not the 10.9 and 12.6 above.
 - A test in a second notebook took the checkpoint from the first one's output and trained 10 more steps, in float16 on both T4s. It started at step 1,401, and the learning rate (6.54e-5 to 6.44e-5) and the loss (about 1e-4 to 2e-5, inside the last steps' range) carried on from the first session's. It doesn't show that the weights match an unbroken run's; only the CPU check does that.
 - The second session waits for Kaggle's weekly quota, which resets on 19 Dec.
+
+## 2026-12-23: E7's full mix, all 47,439 synthetic examples: 59% on IndiaAmend-200
+
+The second session carried on from step 1,400 to 2,048 and scored. Training took 11.8 hours over the two sessions, and the runs 13.8. The settings and the seed are the other arms'. The timer meant to start this session on 19 Dec didn't, so it ran on the 23rd.
+
+| Stratum | Items | UK | UK + silver | + 10,000 synthetic | + all synthetic | Words | Valid | Unintended | Edit F1 | Baseline exact |
+|---|---|---|---|---|---|---|---|---|---|---|
+| formulaic | 100 | 76% | 83% | 85% | 88% | 90% | 94% | 0% | 88% | 100% |
+| hard | 94 | 24% | 28% | 30% | 28% | 32% | 47% | 5% | 58% | 0% |
+| all | 194 | 51% | 56% | 58% | 59% | 62% | 71% | 1% | 70% | 52% |
+
+- **Nearly five times the synthetic data bought 1 point.** Formulaic items rose 3 points; hard ones fell 2, and their validity fell from 56% to 47%. One seed each, so none of these steps is outside noise. More of the same synthetic data is not the way to the hard half.
+- The UK held-out set stays at 99%.
+- **The Constitution items gain nothing special** from the synthetic edits on the Constitution: 13 of 23 exact (57%), against 101 of 171 (59%) for the other laws.
+
+**Why the misses miss.** 80 items are not exact. 56 of them are invalid: an operation doesn't apply. Replayed here (all 194 score the same as on Kaggle), the first error in each is:
+
+| First error | Items |
+|---|---|
+| The quoted words are not in the provision as quoted (a comma, a capital, a singular, or the wrong words) | 24 |
+| The quoted words occur more than once, and the operation doesn't say which | 13 |
+| The target doesn't exist, or its ID is ambiguous | 12 |
+| A new section's block lacks a number and heading the engine can read | 4 |
+| The output was cut off before its end | 2 |
+| It names a whole file | 1 |
+
+So 37 of the 56 are about finding words in a text the engine holds, and the engine's error says what is wrong, often with the nearest match. Two things to try, neither tested: show the model that error and ask again, or train on examples where the quoted words are ambiguous or slightly off. Neither can use the test items to choose between them.
