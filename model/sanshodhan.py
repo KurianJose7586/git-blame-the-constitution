@@ -40,6 +40,13 @@ def messages(source, shots=()):
     return out + [{"role": "user", "content": source}]
 
 
+def again(output, error):
+    """The turns that ask for a rejected answer's correction: system() sends them, model/lessons.py trains on them."""
+    return [{"role": "assistant", "content": output},
+            {"role": "user", "content": f"The engine rejected that answer: {error}\nAnswer again with the whole JSON list "
+                                        "of operations, corrected."}]
+
+
 def ids(source):
     """The IDs a target may be: every line's in the law shown, and each file's /heading."""
     found = [line.split("\t", 1)[0] for line in source.split("\n---\n", 1)[-1].split("\n") if "\t" in line]
@@ -108,11 +115,9 @@ def system(source):
     for _ in range(int(env.get("SANSHODHAN_RETRIES", 0))):
         if output.startswith("refused:") or not (error := rejected(source, output)):
             break
-        chat += [{"role": "assistant", "content": output},
-                 {"role": "user", "content": f"The engine rejected that answer: {error}\nAnswer again with the whole "
-                                             "JSON list of operations, corrected."}]
-        again = ask(chat, source)
-        if again == output or again.startswith("refused:"):  # it won't move, or the chat is past the context
+        chat += again(output, error)
+        second = ask(chat, source)
+        if second == output or second.startswith("refused:"):  # it won't move, or the chat is past the context
             break
-        output = again
+        output = second
     return output

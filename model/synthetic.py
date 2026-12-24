@@ -137,13 +137,48 @@ def one(rng, files, path, vocab, done):
     return None
 
 
-def provision(rng, files, vocab):
-    """(heading, text, ops, after) of a random amending provision, or None."""
+def title(rng, files, path, vocab):
+    """(op, instruction) for a random edit of a section's marginal heading, or None."""
+    name = lambda p: re.sub(r"^# \S+\s*", "", files[p].split("\n")[0])
+    target, old = file_id(path) + "/heading", name(path)
+    called = rng.choice(["marginal heading"] * 4 + ["section heading", "heading"])
+    if rng.random() < 0.5:
+        new = name(rng.choice([p for p in files if (file_id(p) or "").startswith(("s.", "art."))]))
+        if not new or new == old or re.search(r"[“”\"*\[\]]", new):
+            return None
+        return ({"op": "SUBSTITUTE_NODE", "target": target, "block": new}, [rng.choice([
+            f"for the {called}, the following {called} shall be substituted, namely:—\n“{new}”",
+            f"for the {called}, the {called} “{new}” shall be substituted"])])
+    words, new = span(rng, old, 4), span(rng, body(rng.choice(vocab)), 4)
+    if not words or not new:
+        return None
+    noun, noun2 = ("word" if " " not in w else "words" for w in (words, new))
+    where = f"in the {called}"
+    return rng.choice([
+        ({"op": "SUBSTITUTE_WORDS", "target": target, "old": words, "new": new},
+         [where, f"for the {noun} “{words}”, the {noun2} “{new}” shall be substituted"]),
+        ({"op": "INSERT_WORDS", "target": target, "position": "after", "anchor": words, "text": new},
+         [where, f"after the {noun} “{words}”, the {noun2} “{new}” shall be inserted"]),
+        ({"op": "OMIT_WORDS", "target": target, "text": words}, [where, f"the {noun} “{words}” shall be omitted"])])
+
+
+def provision(rng, files, vocab, heading=False):
+    """(heading, text, ops, after) of a random amending provision, or None; heading: its first instruction edits the
+    section's marginal heading (model/lessons.py)."""
     path = rng.choice([p for p in files if (file_id(p) or "").startswith(("s.", "art."))])
     fid = file_id(path)
     name = ("section " if fid.startswith("s.") else "article ") + fid.split(".", 1)[1]
     ops, said, now, done = [], [], files, []
-    for _ in range(rng.choice([1, 1, 1, 2, 3])):
+    if heading:
+        got = title(rng, files, path, vocab)
+        try:
+            now = apply_one(files, got[0]) if got else None
+        except EditError:  # the words occur twice in it
+            now = None
+        if now is None:
+            return None
+        ops, said = [got[0]], [", ".join(got[1])]
+    for _ in range(rng.choice([0, 1, 1, 2]) if heading else rng.choice([1, 1, 1, 2, 3])):
         for _ in range(20):
             got = one(rng, now, path, vocab, done)
             if not got:

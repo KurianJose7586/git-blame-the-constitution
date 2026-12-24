@@ -106,3 +106,24 @@ def test_lengths_are_counted_in_tokens_not_dict_keys():
 
     record = {"prompt": [{"role": "user", "content": "a b c"}], "completion": [{"role": "assistant", "content": "[]"}]}
     assert train.tokens(Tokenizer(), record) == 4
+
+
+def test_lessons_misquote_misplace_and_edit_headings():
+    import random
+
+    import lessons
+    good = json.dumps([{"op": "SUBSTITUTE_WORDS", "target": "s.5(1)", "old": "predeceased", "new": "failed to survive"}])
+    rng, wrong = random.Random(0), []
+    while len(wrong) < 5:
+        if made := lessons.misquote(rng, SOURCE, good):
+            wrong.append(made)
+    for source, copied in wrong:  # the provision and the wrong answer share the slip; the law and the gold don't
+        assert "“predeceased”" not in source and source.split("---")[1] == SOURCE.split("---")[1]
+        assert "not found" in sanshodhan.rejected(source, copied) and sanshodhan.rejected(source, good) is None
+    heading = json.dumps([{"op": "SUBSTITUTE_NODE", "target": "s.5/heading", "block": "Survival."}])
+    assert sanshodhan.rejected(SOURCE, heading) is None
+    assert "needs a number and a heading" in sanshodhan.rejected(SOURCE, lessons.misplace(rng, SOURCE, heading))
+    law = {f"section-00{n}.md": f"# {n}. {name}.\n\n- (1) The Board may make regulations for the purposes of this Act.\n"
+           for n, name in ((1, "Powers of the Board"), (2, "Fees payable to officers"), (3, "Appeals"))}
+    for source, output in lessons.headings(rng, law, 10):
+        assert json.loads(output)[0]["target"].endswith("/heading") and "heading" in source

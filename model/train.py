@@ -18,8 +18,8 @@ import argparse
 
 import torch
 from datasets import load_dataset
-from peft import LoraConfig
-from transformers import AutoTokenizer, TrainerCallback
+from peft import LoraConfig, PeftModel
+from transformers import AutoModelForCausalLM, AutoTokenizer, TrainerCallback
 from trl import SFTConfig, SFTTrainer
 
 
@@ -53,6 +53,7 @@ def main(argv=None):
     p.add_argument("--accumulate", type=int, default=8)
     p.add_argument("--rank", type=int, default=16)
     p.add_argument("--full", action="store_true")
+    p.add_argument("--adapter", help="a finished adapter to train further, instead of a new one")
     p.add_argument("--stop-at", type=int, help="stop at this step with a checkpoint")
     p.add_argument("--resume", help="a checkpoint folder to carry on from")
     a = p.parse_args(argv)
@@ -76,7 +77,11 @@ def main(argv=None):
                      model_init_kwargs={"dtype": dtype}, gradient_checkpointing_kwargs={"use_reentrant": False},
                      ddp_find_unused_parameters=False)
     lora = None if a.full else LoraConfig(r=a.rank, lora_alpha=2 * a.rank, target_modules="all-linear", task_type="CAUSAL_LM")
-    trainer = SFTTrainer(model=a.base, args=args, train_dataset=data["train"], eval_dataset=data.get("val"),
+    model = a.base
+    if a.adapter:
+        model = PeftModel.from_pretrained(AutoModelForCausalLM.from_pretrained(a.base, dtype=dtype), a.adapter, is_trainable=True)
+        lora, args.model_init_kwargs = None, None  # both are for a model the trainer loads
+    trainer = SFTTrainer(model=model, args=args, train_dataset=data["train"], eval_dataset=data.get("val"),
                          processing_class=tokenizer, peft_config=lora, callbacks=[StopAt(a.stop_at)])
     trainer.train(resume_from_checkpoint=a.resume)
     if trainer.state.global_step < trainer.state.max_steps:
