@@ -9,11 +9,14 @@ SANSHODHAN_GRAMMAR is E5's switch: "enum" (the default: the schema, targets held
 schema alone) or "none" (free text). SANSHODHAN_SHOTS=k, with SANSHODHAN_SHOTS_FROM a training file of model/mix.py's,
 puts its first k examples in the prompt, as T26 gives the 70B model a few. SANSHODHAN_EXTRA is JSON merged into the
 request ('{"chat_template_kwargs": {"enable_thinking": false}}' for a Qwen3), SANSHODHAN_KEY a bearer token.
+SANSHODHAN_RETRIES=n (default 0) shows the model the engine's error when its answer doesn't apply to the law the input
+shows, and asks again, up to n times; it uses nothing the input doesn't hold.
 model/mix.py builds the training prompts with messages(), so training and evaluation see the same chat.
 """
 import copy
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -21,7 +24,7 @@ from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
-from ops import FILE_ID, OPS, SCHEMA  # noqa: E402
+from ops import FILE_ID, OPS, SCHEMA, apply  # noqa: E402
 
 INSTRUCTION = ("Turn the amending provision into edit operations on the law shown. The input is the provision, its "
                "heading's line first, then a line \"---\", then the law it can touch: one provision per line, after its "
@@ -52,17 +55,40 @@ def schema(source, grammar="enum"):
     return out
 
 
+def law(source):
+    """The files the input shows, rebuilt from its lines. A neighbour shown by its heading alone is only that."""
+    files = {}
+    for line in source.split("\n---\n", 1)[-1].split("\n"):
+        i, tab, text = line.partition("\t")
+        if tab and (m := FILE_ID.match(i)):
+            kind, _, n = m[1].partition(".")
+            number = re.fullmatch(r"(\d+)(.*)", n)
+            name = {"s": "section", "art": "article", "sch": "schedule"}.get(kind, kind)
+            files.setdefault(f"{name}-{int(number[1]):03d}{number[2].lower()}.md" if n else f"{name}.md", []).append(text)
+    return {p: "\n".join([lines[0], "", *lines[1:]]) + "\n" for p, lines in files.items()}
+
+
+def rejected(source, output):
+    """Why the output doesn't apply to the law the input shows, in the engine's words; None if it does."""
+    try:
+        ops = json.loads(output)
+        if not isinstance(ops, list) or not all(isinstance(op, dict) and isinstance(op.get("target"), str) for op in ops):
+            return "not a list of operations"
+        apply(law(source), ops)
+    except ValueError as e:  # EditError and JSONDecodeError are both
+        return str(e)
+
+
 @lru_cache
 def shots(path, k):
     rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines()[:k]]
     return tuple((r["prompt"][-1]["content"], r["completion"][0]["content"]) for r in rows)
 
 
-def system(source):
-    env = os.environ
-    grammar, k = env.get("SANSHODHAN_GRAMMAR", "enum"), int(env.get("SANSHODHAN_SHOTS", 0))
+def ask(chat, source):
+    env, grammar = os.environ, os.environ.get("SANSHODHAN_GRAMMAR", "enum")
     body = {"model": env["SANSHODHAN_MODEL"], "temperature": 0, "max_tokens": int(env.get("SANSHODHAN_MAX_TOKENS", 2048)),
-            "messages": messages(source, shots(env["SANSHODHAN_SHOTS_FROM"], k) if k else ())}
+            "messages": chat}
     if grammar != "none":
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": "operations", "schema": schema(source, grammar)}}
     body |= json.loads(env.get("SANSHODHAN_EXTRA", "{}"))
@@ -73,3 +99,20 @@ def system(source):
             return json.load(response)["choices"][0]["message"]["content"]
     except urllib.error.HTTPError as e:  # the server's refusal (an input past its context) scores as an invalid
         return f"refused: {e.code} {e.read()[:300]!r}"  # output; a server that isn't there still stops the run
+
+
+def system(source):
+    env, k = os.environ, int(os.environ.get("SANSHODHAN_SHOTS", 0))
+    chat = messages(source, shots(env["SANSHODHAN_SHOTS_FROM"], k) if k else ())
+    output = ask(chat, source)
+    for _ in range(int(env.get("SANSHODHAN_RETRIES", 0))):
+        if output.startswith("refused:") or not (error := rejected(source, output)):
+            break
+        chat += [{"role": "assistant", "content": output},
+                 {"role": "user", "content": f"The engine rejected that answer: {error}\nAnswer again with the whole "
+                                             "JSON list of operations, corrected."}]
+        again = ask(chat, source)
+        if again == output or again.startswith("refused:"):  # it won't move, or the chat is past the context
+            break
+        output = again
+    return output

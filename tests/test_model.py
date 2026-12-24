@@ -65,6 +65,24 @@ def test_the_system_asks_a_served_model_under_the_grammar(monkeypatch):
     assert "response_format" not in free
 
 
+def test_a_rejected_answer_is_asked_again_with_the_engines_error(monkeypatch):
+    op = lambda old: json.dumps([{"op": "SUBSTITUTE_WORDS", "target": "s.5(1)", "old": old, "new": "failed to survive"}])
+    assert sanshodhan.rejected(SOURCE, op("predeceased")) is None
+    assert "not found" in sanshodhan.rejected(SOURCE, op("Predeceased"))
+    assert sanshodhan.rejected(SOURCE, op("x")[:-3]) and sanshodhan.rejected(SOURCE, "{}")  # cut off; not a list
+    answers, chats = [], []
+    monkeypatch.setattr(sanshodhan, "ask", lambda chat, source: chats.append(list(chat)) or answers.pop(0))
+    answers[:] = [op("Predeceased"), op("predeceased")]
+    assert sanshodhan.system(SOURCE) == op("Predeceased") and len(chats) == 1  # off by default
+    monkeypatch.setenv("SANSHODHAN_RETRIES", "2")
+    answers[:] = [op("Predeceased"), op("predeceased")]
+    assert sanshodhan.system(SOURCE) == op("predeceased") and "'Predeceased' not found" in chats[-1][-1]["content"]
+    answers[:] = [op("Predeceased"), "refused: 400"]
+    assert sanshodhan.system(SOURCE) == op("Predeceased")  # a refused retry keeps the first answer
+    answers[:] = [op("Predeceased")] * 3
+    assert sanshodhan.system(SOURCE) == op("Predeceased") and len(answers) == 1  # the same again: no third try
+
+
 def test_training_sets_leave_out_held_out_instruments_and_duplicates(monkeypatch):
     out, held = "ukpga/2001/1", next(f"uksi/2020/{n}" for n in range(1, 999) if mix.held_out(f"uksi/2020/{n}"))
     one = lambda act, section="s/1", **kw: {"act": act, "section": section, "law": "ukpga/1990/1", "input": "x", "output": "[]", **kw}
