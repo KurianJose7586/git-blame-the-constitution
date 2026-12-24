@@ -1035,3 +1035,18 @@ The second session carried on from step 1,400 to 2,048 and scored. Training took
 | It names a whole file | 1 |
 
 So 37 of the 56 are about finding words in a text the engine holds, and the engine's error says what is wrong, often with the nearest match. Two things to try, neither tested: show the model that error and ask again, or train on examples where the quoted words are ambiguous or slightly off. Neither can use the test items to choose between them.
+
+## 2026-12-24: Asking again with the engine's error doesn't help; heading edits were never taught
+
+**How:** `SANSHODHAN_RETRIES=2` (`model/sanshodhan.py`) shows the model the engine's error when its answer doesn't apply to the law its input shows, and asks again, up to twice. Run with E7's full-mix adapter on a new development set, `model/dev.py`: 120 provisions no model trained on, from Acts IndiaAmend-200 doesn't test (71 of the IBC's 2026 Act, 49 unchecked ones of the older replays). Where it has gold (105), that is the regex baseline's, so it leans easy; the other 15 can only show validity. 1.4 GPU-hours.
+
+| Development set | Items | Exact | Valid |
+|---|---|---|---|
+| No retry | 120 | 78 | 99 |
+| Up to 2 retries | 120 | 78 | 100 |
+
+- Of the 21 rejected answers, 18 came back word for word the same. Two changed and still failed; one became valid, on an item without gold.
+- The model was only ever trained to answer once. Nothing taught it to read an error.
+- **IndiaAmend-200 was not run with retries**: nothing here earned it. The switch stays, off by default.
+
+**What the misses show: marginal headings.** 7 of the 120 provisions change a section's marginal heading. The model gets none right, and never uses the `/heading` target: it edits the section's text instead. Of the 65,557 training examples, 1 has a `/heading` target (an Indian silver one); the synthetic data and the UK data have none. That is a hole in the training data, not a limit of the model. The next thing to try is synthetic examples of heading edits, with examples of an error and its correction if retries are to work; both need a training run. Not tested.
