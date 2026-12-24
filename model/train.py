@@ -15,12 +15,17 @@ A run longer than a session: --stop-at STEP leaves OUT/checkpoint-STEP and no ad
 that folder carries on to the end, the learning rate and the order of the examples as if it had never stopped.
 """
 import argparse
+import os
+import tempfile
 
-import torch
-from datasets import load_dataset
-from peft import LoraConfig, PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer, TrainerCallback
-from trl import SFTConfig, SFTTrainer
+if rank := os.environ.get("LOCAL_RANK"):  # transformers checks its kernels' signatures through sigstore, whose cache two
+    os.environ["XDG_DATA_HOME"] = f"{tempfile.gettempdir()}/data-{rank}"  # processes can't create at once (24 Dec's crash)
+
+import torch  # noqa: E402
+from datasets import load_dataset  # noqa: E402
+from peft import LoraConfig, PeftModel  # noqa: E402
+from transformers import AutoModelForCausalLM, AutoTokenizer, TrainerCallback  # noqa: E402
+from trl import SFTConfig, SFTTrainer  # noqa: E402
 
 
 def tokens(tokenizer, record):
