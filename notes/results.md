@@ -1050,3 +1050,18 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **IndiaAmend-200 was not run with retries**: nothing here earned it. The switch stays, off by default.
 
 **What the misses show: marginal headings.** 7 of the 120 provisions change a section's marginal heading. The model gets none right, and never uses the `/heading` target: it edits the section's text instead. Of the 65,557 training examples, 1 has a `/heading` target (an Indian silver one); the synthetic data and the UK data have none. That is a hole in the training data, not a limit of the model. The next thing to try is synthetic examples of heading edits, with examples of an error and its correction if retries are to work; both need a training run. Not tested.
+
+## 2026-12-25: Training further on the lessons: 86 of 120 on the development set (from 78), a small loss on the UK set
+
+**How:** E7's full-mix adapter, trained once more through 11,574 lessons (`model/lessons.py`: 3,000 heading edits, 1,500 misquotes, 3,000 errors with their corrections, 4,074 old examples), at half the learning rate (1e-4). One seed. Training took 2.3 hours, the run 5.7. An earlier attempt crashed after 4 minutes: both GPU processes created the same signature-cache file. With a cache for each process (`model/train.py`), it trained to the end.
+
+| Set | Items | Exact before | Exact after | Valid before | Valid after | After, up to 2 retries: exact | Valid |
+|---|---|---|---|---|---|---|---|
+| Development | 120 | 78 | 86 | 99 | 107 | 86 | 109 |
+| UK held-out | 1,119 | 1,104 (98.7%) | 1,099 (98.2%) | 1,108 | 1,115 | 1,100 | 1,116 |
+
+- **Heading edits are learnt.** All 7 development items that need the `/heading` target now use it (none did); 5 are exact. Of the other two, s. 12 has the right words but not the gold's operations, and s. 27 has no gold that could be met.
+- **Development: 13 gained, 5 lost.** All 5 lost still give the right words; the operations differ from the gold's. The gold is the regex baseline's and leans easy. One seed: a gain this size comes up by chance about 1 time in 10 (two-sided sign test, p = 0.10).
+- **UK: 3 gained, 8 lost** (p = 0.23, so it may be noise). Validity rose, by 7. 4 of the 8 lose the comma at the end of a quoted phrase, which looks like a side effect of the lessons; not tested.
+- **Retries still fix next to nothing.** On the development set, of 13 rejected answers, 10 came back unchanged 1 changed and still failed, and 2 became valid, neither exact on the development set. Training on corrections did not teach the model to use the error. The switch stays off.
+- **IndiaAmend-200 has not been run with this adapter.** The condition set beforehand was a better development score and a UK set still at 99%; the UK set rounds to 98%.
