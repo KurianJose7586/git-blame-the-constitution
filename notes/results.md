@@ -1096,3 +1096,34 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
   - The frozen set is left as it is, so every score so far stays comparable. No exact score of the full mix or the lessons adapter depends on the three; the lessons adapter's right words on s. 17 repeat the label's error, so its 131 would be 130. They are for IndiaAmend-v2 to mend.
 
 **What it does to the gate.** The gate is set on the non-formulaic items, and there are 5. All 5 are in the hard half, so the baseline gets 0; the lessons adapter gets 1 (s. 69), as the full mix did. That is 20 points above the baseline on paper, and one item in fact: **it can't show the gate passed or missed.** The hard half is hard mostly because the regex baseline doesn't cover its stock forms, not because its drafting is unusual. The gate needs restating before the 70B baseline is run; the rule for "formulaic" won't be loosened now that scores are known.
+
+## 2026-12-25: E5: the constraints help on Indian drafting, and one line of our schema was hurting UK scores
+
+**How:** the lessons adapter with no retries, scored with free text ("none"), under the schema alone ("schema"), and under the schema with targets held to the input's IDs ("enum", the default, scored earlier). About 3.6 GPU-hours. "Well-formed" is JSON that `ops.schema.json` accepts; "valid" also needs every operation to apply to the law. All scores here are from before the fix below.
+
+| Set | Grammar | Exact | Words | Valid | Well-formed |
+|---|---|---|---|---|---|
+| IndiaAmend-200 (194) | none | 112 (58%) | 126 | 139 | 175 (90%) |
+| | schema | 114 (59%) | 129 | 146 | 192 (99%) |
+| | enum | 116 (60%) | 131 | 151 | 192 (99%) |
+| Development (120) | none | 86 | 92 | 104 | 110 |
+| | schema | 86 | 93 | 107 | 115 |
+| | enum | 86 | 93 | 107 | 114 |
+| UK held-out (1,119) | none | **1,109 (99.1%)** | 1,113 | 1,115 | 1,118 |
+| | schema | 1,099 (98.2%) | 1,103 | 1,115 | 1,118 |
+| | enum | 1,099 (98.2%) | 1,103 | 1,115 | 1,118 |
+
+**Against what we expected** ("100% validity with constraints, and a measurable exact-match gain"): neither half holds as written.
+
+- **IndiaAmend-200: constraints make more answers apply.** None to enum: 12 more valid, none lost (sign test, p < 0.001). Exact goes up by 4 and none is lost, too few to be sure of (p = 0.125). The schema and the target rule each give about half: 7 and 5 valid, 2 and 2 exact.
+- **Validity isn't 100%, and a grammar can't make it so.** It fixes the form of an answer, not whether the quoted words are in the law. Every answer that is still broken JSON under a grammar was cut off at the 2,048-token limit.
+- **Development: no difference in exact** (1 gained, 1 lost).
+- **UK: the grammar cost 10 items** (1 gained, 11 lost, p = 0.006), and that was our mistake, below.
+- **Speed: no clear cost**, within 6% a set either way.
+
+**The mistake.** vLLM's grammar holds an answer to the order of keys in the schema. Ours listed `"to"` (for "from X to Y") before `"new"`; all 150 substitutions with a `"to"` in the training data write it after. So once the model had written `"new"`, the grammar forbade the `"to"` it was taught to write next, and it wrote a wrong `"last": true` instead. All 11 UK items lost are this. Of the 16 UK items that need a `"to"`, 14 are exact with free text and 3 under the grammar.
+
+- **Fixed** in `engine/ops.schema.json` by moving one key, with a check in `tests/test_model.py`. Every training answer now fits the grammar's order.
+- **Every score before this fix that was made under a grammar carries the mistake**, E7's arms and the lessons run included, so UK scores are understated. IndiaAmend-200 has 4 items that need a `"to"`; none is exact with free text either, so little should change there.
+- It was found on the UK set, and the fix comes from the training data's order, not from tuning on a test set.
+- The UK and development sets are being scored again with the fix.
