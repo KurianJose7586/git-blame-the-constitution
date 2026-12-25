@@ -1065,3 +1065,20 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **UK: 3 gained, 8 lost** (p = 0.23, so it may be noise). Validity rose, by 7. 4 of the 8 lose the comma at the end of a quoted phrase, which looks like a side effect of the lessons; not tested.
 - **Retries still fix next to nothing.** On the development set, of 13 rejected answers, 10 came back unchanged, 1 changed and still failed, and 2 became valid but not exact. Training on corrections did not teach the model to use the error. The switch stays off.
 - **IndiaAmend-200 has not been run with this adapter.** The condition set beforehand was a better development score and a UK set still at 99%; the UK set rounds to 98%.
+
+### The same adapter on IndiaAmend-200: 60% exact (from 59%), 68% with the right words (from 62%)
+
+**How:** one scoring pass, retries off, 0.7 GPU-hours. The UK set had missed the condition above (98.2%, not 99%); the run went ahead anyway, on a decision made before its score was known.
+
+| Stratum | Items | Exact before | Exact after | Words before | Words after | Valid before | Valid after | Unintended after | Edit F1 after | Baseline exact |
+|---|---|---|---|---|---|---|---|---|---|---|
+| formulaic | 100 | 88% | 87% | 90% | 94% | 94% | 97% | 0% | 88% | 100% |
+| hard | 94 | 28% | 31% | 32% | 39% | 47% | 57% | 6% | 58% | 0% |
+| all | 194 | 59% | 60% | 62% | 68% | 71% | 78% | 2% | 70% | 52% |
+
+- **Exact didn't really move**: 114 to 116 items, 12 gained and 10 lost (sign test, p = 0.83).
+- **The resulting text did.** The words are right on 131 items, from 120: 12 gained, 1 lost (p = 0.003). Validity rose from 138 to 151: 16 gained, 3 lost (p = 0.004). These tests cover this set's items, not the luck of a training run: there is still one seed.
+- 9 of the 10 items lost on exact still have the right words; the operations differ from the gold's. 15 items in all now have the right words without being exact (6 before).
+- **Headings:** 8 items need the `/heading` target. All 8 now use it (none did), and 4 are exact, a third of the 12 gained.
+- **What still doesn't apply** (43 items, from 56), by first error: quoted words not found 16 (from 24), quoted words ambiguous 15 (13), target missing or ambiguous 7 (12), a new section's block 2 (4), broken or cut-off output 2 (2), a whole file named 1 (1). Misquotes and targets improved; words that occur more than once did not, and nothing in the lessons was about them.
+- Fixes must be chosen and checked on the development set, not here.
