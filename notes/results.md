@@ -1126,4 +1126,18 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **Fixed** in `engine/ops.schema.json` by moving one key, with a check in `tests/test_model.py`. Every training answer now fits the grammar's order.
 - **Every score before this fix that was made under a grammar carries the mistake**, E7's arms and the lessons run included, so UK scores are understated. IndiaAmend-200 has 4 items that need a `"to"`; none is exact with free text either, so little should change there.
 - It was found on the UK set, and the fix comes from the training data's order, not from tuning on a test set.
-- The UK and development sets are being scored again with the fix.
+
+### Scored again with the fix: UK 99.2%, the other two sets unchanged
+
+**How:** the same adapter, enum grammar, no retries, all three sets, 2.3 GPU-hours. IndiaAmend-200 was included so that the 70B comparison uses the corrected grammar.
+
+| Set | Items | Exact before | Exact after | Words after | Valid after |
+|---|---|---|---|---|---|
+| UK held-out | 1,119 | 1,099 (98.2%) | **1,110 (99.2%)** | 1,114 | 1,116 |
+| IndiaAmend-200 | 194 | 116 (60%) | 116 (60%) | 131 | 151 |
+| Development | 120 | 86 | 86 | 93 | 107 |
+
+- **All 11 UK items came back and none were lost.** No other UK answer changed, and no development answer. One IndiaAmend-200 answer changed (Companies 2019 s. 31) and still doesn't apply.
+- **The grammar now costs nothing on any set:** against free text it is 1,110 to 1,109 on the UK set, 116 to 112 on IndiaAmend-200, and 86 each on the development set.
+- **IndiaAmend-200's numbers to compare with the 70B model stay as they were:** 60% exact, 31% on the hard half.
+- The lessons run's fall on the UK set (1,104 to 1,099) was measured with the mistake on both sides. The full mix has not been scored with the fix, so 1,110 can't be set against its 1,104.
