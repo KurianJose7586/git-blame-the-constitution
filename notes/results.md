@@ -1082,3 +1082,17 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **Headings:** 8 items need the `/heading` target. All 8 now use it (none did), and 4 are exact, a third of the 12 gained.
 - **What still doesn't apply** (43 items, from 56), by first error: quoted words not found 16 (from 24), quoted words ambiguous 15 (13), target missing or ambiguous 7 (12), a new section's block 2 (4), broken or cut-off output 2 (2), a whole file named 1 (1). Misquotes and targets improved; words that occur more than once did not, and the lessons barely cover them (233 of the 3,000 corrections, and no kind of first-time example made for them).
 - Fixes must be chosen and checked on the development set, not here.
+
+## 2026-12-25: T21 read by Claude, not by people: 191 of 194 items stand as they are, and only 5 are non-formulaic
+
+**How:** no outside readers will come (the user's decision, 25 Dec), so two fresh Claude sub-agents took the two readers' parts. Each marked all 194 provisions' drafting from the text alone, then checked its share of the items' law before and after, 19 of them read by both (`indiaamend.py pack`'s split). They saw no strata, no gold operations and no system's output on any item; the commit subjects in their context did give some overall scores. The rule for "formulaic", written before they started: every change is a stock direction that names its place and quotes its words or gives the full new text; many such changes in one provision are still formulaic.
+
+**How far to trust it:** both readers are the same model, so their agreement is not two people's. Claude also drafted the hand-made labels they checked. This is a machine's reading, and any release must say so. Decision 4 ("a person has read it") is not met.
+
+- **Drafting: 189 formulaic, 5 not, the readers agreeing on all 194.** The 5: Biological Diversity 2023 s. 37 and Waqf 2025 s. 22 ("after the words … shall be substituted"), Waqf s. 46 (a place "as so omitted"), Motor Vehicles 2019 s. 69 (two changes paired by "respectively") and s. 70 (one change acts on another's result). 36 others are formulaic with a note, most often a proviso or Explanation inserted with no stated place.
+- **The law after: 191 right, 3 flagged; the 19 shared items agree.** Checked against the Gazette's pages:
+  - Motor Vehicles s. 17 is a label error: the Act omits "other than a transport vehicle," with its comma, and the gold leaves the comma in s. 41(8).
+  - Motor Vehicles s. 11 ("mayeither") and Biological Diversity s. 38 ("Ifany") carry spaces our extraction lost; the Gazette prints them. The input has the same slip, so a system that copies it still matches.
+  - The frozen set is left as it is, so every score so far stays comparable. No exact score of the full mix or the lessons adapter depends on the three; the lessons adapter's right words on s. 17 repeat the label's error, so its 131 would be 130. They are for IndiaAmend-v2 to mend.
+
+**What it does to the gate.** The gate is set on the non-formulaic items, and there are 5. All 5 are in the hard half, so the baseline gets 0; the lessons adapter gets 1 (s. 69), as the full mix did. That is 20 points above the baseline on paper, and one item in fact: **it can't show the gate passed or missed.** The hard half is hard mostly because the regex baseline doesn't cover its stock forms, not because its drafting is unusual. The gate needs restating before the 70B baseline is run; the rule for "formulaic" won't be loosened now that scores are known.
