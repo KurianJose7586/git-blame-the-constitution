@@ -6,7 +6,7 @@
   "items": {
     "oneOf": [
       {"type": "object", "additionalProperties": false, "required": ["op", "target", "old", "new"],
-       "properties": {"op": {"const": "SUBSTITUTE_WORDS"}, "target": {"$ref": "#/$defs/target"}, "old": {"$ref": "#/$defs/words"}, "to": {"$ref": "#/$defs/to"}, "new": {"type": "string", "pattern": "^[^\\n]*$"}, "every": {"$ref": "#/$defs/every"}, "last": {"$ref": "#/$defs/last"}}},
+       "properties": {"op": {"const": "SUBSTITUTE_WORDS"}, "target": {"$ref": "#/$defs/target"}, "old": {"$ref": "#/$defs/words"}, "new": {"type": "string", "pattern": "^[^\\n]*$"}, "to": {"$ref": "#/$defs/to"}, "every": {"$ref": "#/$defs/every"}, "last": {"$ref": "#/$defs/last"}}},
       {"type": "object", "additionalProperties": false, "required": ["op", "target", "position", "anchor", "text"],
        "properties": {"op": {"const": "INSERT_WORDS"}, "target": {"$ref": "#/$defs/target"}, "position": {"enum": ["after", "before"]}, "anchor": {"$ref": "#/$defs/words"}, "text": {"$ref": "#/$defs/words"}, "every": {"$ref": "#/$defs/every"}, "last": {"$ref": "#/$defs/last"}}},
       {"type": "object", "additionalProperties": false, "required": ["op", "target", "text"],

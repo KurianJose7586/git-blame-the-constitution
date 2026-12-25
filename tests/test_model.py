@@ -23,6 +23,10 @@ def test_targets_are_held_to_the_ids_shown():
     assert enum["$defs"]["target"] == {"enum": sanshodhan.ids(SOURCE)} and "enum" not in sanshodhan.SCHEMA["$defs"]["target"]
     assert "pattern" in sanshodhan.schema(SOURCE, "schema")["$defs"]["target"]
     assert "pattern" in sanshodhan.schema(SOURCE.split("---")[0] + "---\n")["$defs"]["target"]  # no law shown
+    # a grammar holds an answer to the schema's order of keys: the required ones, then the options, as model/lex.py writes
+    # the training answers. "to" before "new" forbade every "to" the model was taught to write after it (E5)
+    for spec in sanshodhan.OPS.values():
+        assert list(spec["properties"])[:len(spec["required"])] == spec["required"]
     chat = sanshodhan.messages(SOURCE, [("in", "[]")])
     assert [m["role"] for m in chat] == ["system", "user", "assistant", "user"] and chat[-1]["content"] == SOURCE
     assert "SUBSTITUTE_WORDS: target, old, new" in sanshodhan.INSTRUCTION
