@@ -1099,7 +1099,7 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 
 ## 2026-12-25: E5: the constraints help on Indian drafting, and one line of our schema was hurting UK scores
 
-**How:** the lessons adapter with no retries, scored with free text ("none"), under the schema alone ("schema"), and under the schema with targets held to the input's IDs ("enum", the default, scored earlier). About 3.6 GPU-hours. "Well-formed" is JSON that `ops.schema.json` accepts; "valid" also needs every operation to apply to the law. All scores here are from before the fix below.
+**How:** the lessons adapter with no retries, scored with free text ("none"), under the schema alone ("schema"), and under the schema with targets held to the input's IDs ("enum", the default, scored earlier). 4.3 GPU-hours. "Well-formed" is JSON that `ops.schema.json` accepts; "valid" also needs every operation to apply to the law. All scores here are from before the fix below.
 
 | Set | Grammar | Exact | Words | Valid | Well-formed |
 |---|---|---|---|---|---|
@@ -1119,7 +1119,7 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **Validity isn't 100%, and a grammar can't make it so.** It fixes the form of an answer, not whether the quoted words are in the law. Every answer that is still broken JSON under a grammar was cut off at the 2,048-token limit.
 - **Development: no difference in exact** (1 gained, 1 lost).
 - **UK: the grammar cost 10 items** (1 gained, 11 lost, p = 0.006), and that was our mistake, below.
-- **Speed: no clear cost**, within 6% a set either way.
+- **Speed: no clear cost**, within 7% a set either way.
 
 **The mistake.** vLLM's grammar holds an answer to the order of keys in the schema. Ours listed `"to"` (for "from X to Y") before `"new"`; all 150 substitutions with a `"to"` in the training data write it after. So once the model had written `"new"`, the grammar forbade the `"to"` it was taught to write next, and it wrote a wrong `"last": true` instead. All 11 UK items lost are this. Of the 16 UK items that need a `"to"`, 14 are exact with free text and 3 under the grammar.
 
