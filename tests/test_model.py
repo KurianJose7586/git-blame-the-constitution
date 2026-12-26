@@ -1,6 +1,8 @@
 """M2.md T26 and T27: the prompt, the grammar and the training sets, without a model."""
+import io
 import json
 import threading
+import urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -67,6 +69,28 @@ def test_the_system_asks_a_served_model_under_the_grammar(monkeypatch):
     assert path == "/v1/chat/completions" and body["model"] == "tiny" and body["seed"] == 7 and body["temperature"] == 0
     assert body["response_format"]["json_schema"]["schema"]["$defs"]["target"]["enum"] == sanshodhan.ids(SOURCE)
     assert "response_format" not in free
+
+
+def test_a_busy_host_is_asked_again_and_never_scored(monkeypatch, tmp_path):
+    good = {"choices": [{"message": {"content": "[]"}}], "usage": {"cost": 0.1}}
+    replies = [urllib.error.HTTPError("", 429, "", {}, io.BytesIO(b"busy")), {"error": "host down"}, good]
+
+    def urlopen(request, timeout):
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return io.BytesIO(json.dumps(reply).encode())
+    monkeypatch.setattr(sanshodhan.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(sanshodhan.time, "sleep", lambda s: None)
+    for k, v in {"URL": "http://x/v1", "MODEL": "m", "USAGE": str(tmp_path / "u")}.items():
+        monkeypatch.setenv(f"SANSHODHAN_{k}", v)
+    assert sanshodhan.system(SOURCE) == "[]" and json.loads((tmp_path / "u").read_text()) == {"cost": 0.1}
+    replies[:] = [{"error": "host down"}] * 4
+    with pytest.raises(OSError):
+        sanshodhan.system(SOURCE)
+    replies[:] = [urllib.error.HTTPError("", 402, "", {}, io.BytesIO(b"no credit"))]
+    with pytest.raises(OSError):
+        sanshodhan.system(SOURCE)
 
 
 def test_a_rejected_answer_is_asked_again_with_the_engines_error(monkeypatch):

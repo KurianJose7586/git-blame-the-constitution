@@ -11,6 +11,7 @@ puts its first k examples in the prompt, as T26 gives the 70B model a few. SANSH
 request ('{"chat_template_kwargs": {"enable_thinking": false}}' for a Qwen3), SANSHODHAN_KEY a bearer token.
 SANSHODHAN_RETRIES=n (default 0) shows the model the engine's error when its answer doesn't apply to the law the input
 shows, and asks again, up to n times; it uses nothing the input doesn't hold.
+SANSHODHAN_USAGE=FILE adds each answer's token counts (and a hosted server's price) to FILE, a JSON record a line.
 model/mix.py builds the training prompts with messages(), so training and evaluation see the same chat.
 """
 import copy
@@ -18,6 +19,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from functools import lru_cache
@@ -101,11 +103,26 @@ def ask(chat, source):
     body |= json.loads(env.get("SANSHODHAN_EXTRA", "{}"))
     headers = {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {env['SANSHODHAN_KEY']}"} if env.get("SANSHODHAN_KEY") else {})
     request = urllib.request.Request(env["SANSHODHAN_URL"].rstrip("/") + "/chat/completions", json.dumps(body).encode(), headers)
-    try:
-        with urllib.request.urlopen(request, timeout=600) as response:
-            return json.load(response)["choices"][0]["message"]["content"]
-    except urllib.error.HTTPError as e:  # the server's refusal (an input past its context) scores as an invalid
-        return f"refused: {e.code} {e.read()[:300]!r}"  # output; a server that isn't there still stops the run
+    for wait in (5, 20, 60, None):  # a hosted server's busy spells
+        try:
+            with urllib.request.urlopen(request, timeout=600) as response:
+                answer = json.load(response)
+            if "choices" in answer:
+                break
+            error = str(answer)[:300]  # OpenRouter reports a host's failure inside a 200
+        except urllib.error.HTTPError as e:
+            error = f"{e.code} {e.read()[:300]!r}"
+            if e.code in (400, 413, 422):  # the server's refusal (an input past its context) scores as an invalid
+                return f"refused: {error}"  # output; a server that isn't there, or won't serve us, stops the run
+            if e.code != 429 and e.code < 500:
+                raise OSError(error) from e
+        if wait is None:
+            raise OSError(f"no answer after 4 tries: {error}")
+        time.sleep(wait)
+    if env.get("SANSHODHAN_USAGE"):
+        with open(env["SANSHODHAN_USAGE"], "a", encoding="utf-8") as f:
+            f.write(json.dumps(answer.get("usage")) + "\n")
+    return answer["choices"][0]["message"]["content"] or ""
 
 
 def system(source):
