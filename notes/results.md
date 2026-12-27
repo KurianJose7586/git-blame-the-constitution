@@ -1141,3 +1141,21 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **The grammar now costs nothing on any set:** against free text it is 1,110 to 1,109 on the UK set, 116 to 112 on IndiaAmend-200, and 86 each on the development set.
 - **IndiaAmend-200's numbers to compare with the 70B model stay as they were:** 60% exact, 31% on the hard half.
 - The lessons run's fall on the UK set (1,104 to 1,099) was measured with the mistake on both sides. The full mix has not been scored with the fix, so 1,110 can't be set against its 1,104.
+
+## 2026-12-27: T26: Claude on IndiaAmend-200: Opus 5.6 gets 88%, Haiku 5.5 69%, Sanshodhan 60%
+
+**How:** the comparison set in M2.md's Gate section before either was run (`model/claude.py`): the same prompt, operations and target IDs, 5 examples in the prompt, one run each. Haiku chose the 5 examples on the development set, by the rule, but only just: 73 exact with them, 72 without (13 gained, 12 lost). Haiku ran live, Opus through the Batch API at half price. The test text went to Anthropic's API. The 32B open model is still to come.
+
+| System | Exact, hard (94) | Exact, formulaic (100) | Exact, all (194) | Words | Valid | Unintended | s/item | $/item |
+|---|---|---|---|---|---|---|---|---|
+| Regex baseline | 0% (by construction) | 100% (by construction) | 52% | | | | | about 0 |
+| Sanshodhan, 1.7B | 31% | 87% | 60% (116) | 131 | 151 | 2% | 10.0, on a T4 | about 0.0010 |
+| Claude Haiku 5.5 | 52% | 84% | 69% (133) | 151 | 167 | 1% | 5.0 | 0.0018 |
+| Claude Opus 5.6 | 77% | 99% | 88% (170) | 174 | 182 | 0% | not measured | 0.063 (0.032 in batch) |
+
+- **Both beat Sanshodhan on the hard half.** Haiku: 21 gained, 1 lost (sign test, p < 0.001). Opus: 43 gained, none lost. On the formulaic half Haiku is level (7 gained, 10 lost, p = 0.63) and Opus is better (13 gained, 1 lost, p = 0.002). One item of the 194 is exact for Sanshodhan alone (Motor Vehicles 2019 s. 31).
+- **Sanshodhan has no clear price advantage over Haiku as it was run.** 10 seconds an item on a T4 is $0.0004 to $0.0019, at rental prices from $0.15 to $0.70 an hour; the table uses Google Cloud's $0.35 (prices looked up 27 Dec, from secondary listings). Haiku is $0.0018 live and half that in batch. Sanshodhan was run one item at a time; serving many at once would cost less, by an amount not measured. Against Opus it is about 60 times cheaper live, 30 in batch.
+- **What is left to claim for the small model:** open weights that run on one's own hardware with no text sent out, and level accuracy with Haiku on stock drafting. Not: better, or cheaper, than a small hosted frontier model.
+- **The test set isn't the obstacle.** Opus gets 77% of the hard half, so at least that much of it can be solved from the input shown.
+- **In Claude's favour:** Claude drafted many of the labels and read them all, though every system is scored on the law it produces. **Against it:** the API's schemas don't take our patterns for `new` and `label`, so some answers that vLLM's grammar would have prevented count as invalid (at least 5 of Haiku's 27 and 3 of Opus's 12).
+- Claude's outputs have not been used for training.
