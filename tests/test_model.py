@@ -4,9 +4,11 @@ import json
 import threading
 import urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
 
 import pytest
 
+import claude
 import mix
 import sanshodhan
 
@@ -91,6 +93,22 @@ def test_a_busy_host_is_asked_again_and_never_scored(monkeypatch, tmp_path):
     replies[:] = [urllib.error.HTTPError("", 402, "", {}, io.BytesIO(b"no credit"))]
     with pytest.raises(OSError):
         sanshodhan.system(SOURCE)
+
+
+def test_claude_gets_the_same_task(monkeypatch):
+    monkeypatch.setenv("CLAUDE_MODEL", "m")
+    body = claude.request(SOURCE, [("in", "[]")])
+    assert body["system"].startswith(sanshodhan.INSTRUCTION) and body["messages"][-1] == {"role": "user", "content": SOURCE}
+    schema = body["output_config"]["format"]["schema"]
+    assert schema["$defs"]["target"]["enum"] == sanshodhan.ids(SOURCE)
+    ops = schema["properties"]["operations"]["items"]["anyOf"]
+    assert [o["properties"]["op"]["const"] for o in ops] == list(sanshodhan.OPS)
+    assert all(list(o["properties"]) == list(sanshodhan.OPS[o["properties"]["op"]["const"]]["properties"]) for o in ops)
+    assert not any(f'"{k}"' in json.dumps(schema) for k in ("oneOf", "pattern", "minLength", "title"))
+    said = lambda stop, text: SimpleNamespace(stop_reason=stop, content=[SimpleNamespace(type="thinking"), SimpleNamespace(type="text", text=text)])
+    assert claude.output(said("end_turn", '{"operations": [{"op": "OMIT_NODE", "target": "s.5(2)"}]}')) == '[{"op": "OMIT_NODE", "target": "s.5(2)"}]'
+    with pytest.raises(ValueError):  # cut off: invalid, not a crash later
+        json.loads(claude.output(said("max_tokens", '{"operations": [')))
 
 
 def test_a_rejected_answer_is_asked_again_with_the_engines_error(monkeypatch):
