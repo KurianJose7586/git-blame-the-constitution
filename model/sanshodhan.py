@@ -105,7 +105,7 @@ def ask(chat, source):
     request = urllib.request.Request(env["SANSHODHAN_URL"].rstrip("/") + "/chat/completions", json.dumps(body).encode(), headers)
     for wait in (5, 20, 60, None):  # a hosted server's busy spells
         try:
-            with urllib.request.urlopen(request, timeout=600) as response:
+            with urllib.request.urlopen(request, timeout=1800) as response:
                 answer = json.load(response)
             if "choices" in answer:
                 break
