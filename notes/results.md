@@ -1293,3 +1293,26 @@ The 14:
 - **The table isn't published.** NCRB's [copyright statement](https://www.ncrb.mha.gov.in/copyright-statement) allows downloading, but copying any part, or any other use, needs its permission; the BPR&D's PDFs are marked with their author's copyright. Everything stays in `sources/criminal-laws/`, which isn't committed. Without the table, `amend lint` says only which law replaced the old one.
 - **Before the public report** (DELIVERABLES.md 6), which pairs old and new sections: NCRB's permission, or a table of our own made from the texts of the old and new laws.
 - **Not caught:** "Chapters XXIX and XXX of the Code" gives the law but not the Chapters, and of a range only the two ends are matched.
+
+## 2026-12-30 (night): T29: the published model, used as its card says
+
+**How:** `model/kaggle-check.ipynb`, a private Kaggle notebook on two T4s, took its commands from the live card (Hugging Face commit 747c472) and downloaded the model with no login. It used 0.73 GPU-hours of the week's 30. IndiaAmend-200 was not run.
+
+- **The card's instructions work as they are.** `vllm serve` started with the card's flags and no others, using 12.4 GB of each T4, and the card's example gave the card's answer.
+- **It is the model that was scored.** All 120 development items and 224 UK held-out items (every fifth) came back with the same output, character for character, as before publication: 96/120 exact, 111/120 valid; UK 224/224.
+- **`amend` installs from GitHub** as the README says, and gives the same rules-only report on Kaggle's Linux as on this PC.
+
+**`amend apply --model` on the IBC (Amendment) Act, 2026, over the Code as it stood in 2021** (71 amending provisions; the model wasn't trained on this Act, but it is in the development set, so this is not a held-out score):
+
+| | Rules only | With the model |
+|---|---|---|
+| Applied | 55 | 55 |
+| Applied, marked to be checked | 1 | 12 |
+| Not applied | 15 | 4 |
+| Time | 20 s | 757 s |
+
+- **The model wrote 11 provisions; 10 are right** (ss. 6, 18, 22, 26, 27, 29, 41, 59, 60, 72). Claude read each one's operations against the Act's text, not a person. The spaces the PDF's text puts inside words ("t he") are left in the new text.
+- **One is wrong: s. 67, on s. 224(2).** The Act omits the word "and" after "any other source;" in clause (c); the model omitted "any other source;" and kept "and". In clause (d) it replaced "Fund" where the Act says "Fund.", which leaves "Fund; and.". The report marks the provision to be checked, as it does all the model's, but not what is wrong with it.
+- **s. 60 goes after clause (c), not (ca),** because our 2021 text has no clause (ca).
+- **Four are left to do by hand:** ss. 20 and 66, where the model's answer didn't fit the law, and ss. 39 and 70, where its answer was cut off before the end.
+- **The 55 the rules applied** were not read again here.
