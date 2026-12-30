@@ -318,6 +318,13 @@ def test_rebuild_whole_constitution(whole):
     assert "\n- (7) The power conferred on a High Court" in before_44th["part-vi/chapter-v/article-226.md"]
     assert next(a["placed"] for a in amendments if "Thirty-eighth" in a["act"]).year == 1975
     assert not {p: n for law in (base, replay(amendments)) for p, text in law.items() if (n := breaks(text))}
+    path = "part-xxi/article-370.md"  # the body prints the old article; a footnote gives the one in force since 2019
+    n = next(n for n, a in enumerate(amendments) if a["act"] == "C.O. 273")
+    assert amendments[n]["placed"].isoformat() == "2019-08-06" and "\n- (3) Notwithstanding" in replay(amendments[:n])[path]
+    now = {**files, **{p: text for p, text, *_ in constitution.declared(files, notes)}}
+    assert replay(amendments) == now and {p for p in files if files[p] != now[p]} == {path}
+    assert now[path].split("\n\n")[1].startswith("All provisions of this Constitution, as amended from time to time, without")
+    assert now[path].endswith("article 363 or otherwise.\n")
     late = [(a["act"], s["section"]) for a in amendments[1:] for s in a["sections"]
             if s.get("in_force") and a["placed"] > s["in_force"]]
     assert len(late) <= 5, late  # the 70th Amendment on art. 239AA, and four table rows in the First and Fourth Schedules

@@ -372,6 +372,11 @@ def rebuild(files, provenance, trail, official, act="The Constitution of India",
                         "retrospective": any(n["retrospective"] for n in notes) or None,
                         "footnotes": [n["text"] for n in notes], "files": changed})
     commits.reverse()
+    for path, new, instrument, day, words in C.declared(files, provenance):  # art. 370: undone above as printed
+        at = next((i for i, c in enumerate(commits) if c["placed"] > day), len(commits))
+        assert not any(path in c["files"] for c in commits[at:]), f"{path} changed after {instrument}"
+        commits.insert(at, {"act": instrument, "placed": day, "section": None, "in_force": day, "retrospective": None,
+                            "footnotes": [words], "files": {path: new}})
 
     amendments = [{"act": act, "enacted": enacted, "source": official,
                    "sections": [{"section": None, "in_force": in_force, "files": text.files()}]}]

@@ -1266,7 +1266,18 @@ The 14:
 - **Not E10 yet.** That asks for 90% precision on 200 flags checked by hand. Here 24 of 25 are right about the text they were given, but only 14 of 25 are the law's fault, and the rules were tuned on these same laws.
 - **The Insolvency Code after the 2026 Act** has at least two more: s. 54P still names s. 74 and s. 77A still names s. 76, both of which that Act omits. Its other flags come from the 15 provisions the rules couldn't apply, so they are not counted.
 - **Numbering:** 122 gaps, not read one by one; most look like provisions omitted by amendments, which our files leave out. Of 143 labels out of order, 135 are in one file, the Companies Act's s. 470, which took in the Act's Schedules when it was parsed.
-- **Article 370 is out of date in `out/constitution-current`.** Its clause (1)(a) names art. 238, omitted. The declaration of 6 Aug 2019 under art. 370(3) replaced the whole article's text; the PDF still prints the old text in the body and gives the new one in a footnote and in Appendix III, and our parser took the body. **To fix before the Constitution is published**, in the current text and in the history.
+- **Article 370 is out of date in `out/constitution-current`.** Its clause (1)(a) names art. 238, omitted. The declaration of 6 Aug 2019 under art. 370(3) replaced the whole article's text; the PDF still prints the old text in the body and gives the new one in a footnote and in Appendix III, and our parser took the body. **Fixed the same night, below.**
 - **It finds our mistakes too:** the parse of the Arbitration Act has s. 31A inside s. 31, and the Companies Act's has lost s. 378ZI. Neither is fixed.
 - **`verify` shares the label check,** which now reads (za) after (z) and (xxix) after (xxviii) as in order.
 - **Not done:** references to the repealed IPC, CrPC and Evidence Act, which need the official correspondence tables, and a public report.
+
+## 2026-12-30 (night): Article 370 as it has read since 6 August 2019
+
+**How:** `constitution.declared()` reads the footnote in which C.O. 273 gives the article's new text. `engine/constitution.py` writes that text to the current files, and `engine/rebuild.py` adds a commit for it. `out/constitution-current` and `out/constitution-silver` were built again (the old ones are kept beside them as `.stale-2026-12-30b`).
+
+- **Current text:** the one paragraph that begins "All provisions of this Constitution, as amended from time to time". The heading stays as printed, because the declaration ended the article's clauses and didn't mention its heading.
+- **History:** a commit "C.O. 273", in force 6 Aug 2019, between C.O. 272 (5 Aug) and the Jammu and Kashmir Reorganisation Act, 2019. 444 commits, one more than before; no other commit's text differs.
+- **Nothing else moved:** of the 532 current files only `article-370.md` differs, and the history replayed to its end is the current text, file for file (now a test).
+- **Is any other article like it?** All 37 footnotes that record no change to the text were read: no other one replaces an article.
+- **Left as printed:** art. 367(4), which C.O. 272 added for Jammu and Kashmir, is only stars in the body, with its words in Appendix II, so our art. 367 lacks it. C.O. 44's 1952 change to art. 370's Explanation is in a footnote only, so the history lacks it. The proviso to art. 370(3) reads "the recommendation of the clause (2) of Legislative Assembly of the State" for its one day in force, which is how the PDF prints it.
+- **Lint:** the Constitution's broken references are the three articles listed above; art. 370's is gone.

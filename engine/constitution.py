@@ -18,6 +18,7 @@ import json
 import re
 import sys
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "ingest"))
@@ -49,6 +50,10 @@ DONE = re.compile(r"(?:[—–:;.,*]|[;,]\s*(?:and|or))$")  # "–": WIPO's IT A
 OMISSION = re.compile(r"\s*\*(?:\s*\*){2,}")
 COMMENCED = re.compile(r"\d{1,2}(?:st|nd|rd|th)?\b[^.]{0,25}\d{4},?\s+vide\b")  # "20-5-2009, vide S.O. No. 1242(E)"
 GONE = re.compile(r"\s*(?:\[[^\]]*\]\.?\s*)?(?:Rep\.|Repealed|Omitted)")  # an article or section with no text left
+
+# art. 370's footnote: the body prints the article as it was, and the note gives the text that has replaced it
+DECLARED = re.compile(r"as from the (\d+)\w* (\w+), (\d{4}),? all clauses of (?:the )?said article (\d+) shall cease to be "
+                      r"operative except the following which shall read as under, namely:\s*—\s*“\4\. (.+)”.*\((C\.O\. \d+)\)")
 
 
 def flat(text):
@@ -641,6 +646,18 @@ def parse(pages, act=False):
     return {path: "\n".join(lines) + "\n" for path, lines in files.items()}, provenance, report, trail
 
 
+def declared(files, provenance):
+    """Articles whose text in force is in a footnote: [(path, that text as a file, instrument, date, the footnote)].
+    parse() gives them as the body prints them. The heading stays: only the clauses ceased to be operative."""
+    out = []
+    for note in provenance.values():
+        if m := DECLARED.search(note["text"]):
+            path = next(p for p in files if p.endswith(f"/article-{int(m[4]):03d}.md"))
+            day = datetime.strptime(f"{m[1]} {m[2]} {m[3]}", "%d %B %Y").date()
+            out.append((path, f"{files[path].split(chr(10))[0]}\n\n{m[5]}\n", m[6], day, note["text"]))
+    return out
+
+
 def e1_words(text):
     """Words, for E1: markers, Markdown, dashes and omission stars out; omitted clauses' labels out with them."""
     text = re.sub(r"(?<=\.)-(?=\s)", " ", TOKEN.sub("", text))  # a heading ended ".-" (art. 330A)
@@ -674,6 +691,10 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     pages = re.split(r"\f|\n?=====PAGE \d+=====\n", Path(args[0]).read_text(encoding="utf-8"))
     files, provenance, report, _ = parse(pages, act)
+    for path, text, *_ in declared(files, provenance):
+        files[path] = text
+        for note in provenance.values():  # their lines are the old text's
+            note["covers"] = [c for c in note["covers"] if c[0] != path]
     out = Path(args[1])
     for path, text in files.items():
         (out / path).parent.mkdir(parents=True, exist_ok=True)
