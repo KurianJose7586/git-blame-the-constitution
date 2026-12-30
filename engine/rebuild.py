@@ -142,6 +142,12 @@ def undo(text, fid, note, covers, aside):
             keep = "" if old or not LEAD.match(inside) else LEAD.match(inside)[0]
             tail = text.src[last][stop:]  # the closing token stays, for the other half of a compound note
             text.set(first, text.src[first][:start.end()] + keep + (old or placeholder(note)) + tail)
+            label = C.LABEL.match(old or "")  # clause (2) back where an Explanation to (1) replaced it: art. 102
+            item = re.match(r"^\s*- ", text.shown[first])
+            if label and item and not C.LABEL.match(inside) and text.shown[first][item.end():].startswith(label[0]):
+                uids = text.order[next(p for p, us in text.order.items() if first in us)]
+                text.shown[first] = beside([text.shown[uid] for uid in uids[:uids.index(first)]], label[1]
+                                           ) + text.shown[first][item.end():]
             restored = [uid for uid, n in text.pos.items() if uid[0] == "+" and text.pos[first] < n < text.pos[last]]
             for uid in between(lines, first, last) + restored:  # and clauses put back inside it: art. 240's "(f)"
                 text.drop(uid)
@@ -184,6 +190,13 @@ def remove(text, fid, lines):
     return "removed"
 
 
+def beside(shown, label):
+    """The indent of a clause put back after these lines: that of the nearest one its label can come after, "(5)" after
+    "(4)", not after the "(b)" of (4) that ends the list; else the last line's."""
+    items = [(m[1], C.LABEL.match(m[2])) for line in shown if (m := re.match(r"^(\s*- )(.*)$", line))]
+    return next((p for p, m in reversed(items) if m and C.later(label, m[1])), items[-1][0] if items else "- ")
+
+
 def restore(text, fid, note, labels, aside):
     """Undo the omission of something with no file: a clause ("(f)* * * * *") or a Part."""
     done = "lost"
@@ -202,8 +215,8 @@ def restore(text, fid, note, labels, aside):
             elif m := C.LABEL.match(C.flat(source)):  # back before the first line that followed it in the document
                 uids = text.order.get(path, [])
                 k = next((i for i, uid in enumerate(uids) if text.pos.get(uid, -1) > n), len(uids))
-                prefix = re.match(r"^\s*- ", text.shown[uids[k - 1]]) if k else None
-                uid = text.add(path, uids[k - 1] if k else None, prefix[0] if prefix else "- ",
+                prefix = beside([text.shown[uid] for uid in uids[:k]], m[1])
+                uid = text.add(path, uids[k - 1] if k else None, prefix,
                                f"{C.OPEN}{fid}{C.END}{m[0]} {words}{C.CLOSE}{fid}{C.END}")
                 text.pos[uid] = n
                 aside.setdefault(("lines", fid), []).append(uid)

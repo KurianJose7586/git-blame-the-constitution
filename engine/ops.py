@@ -17,6 +17,7 @@ SCHEMA = json.loads(Path(__file__).with_name("ops.schema.json").read_text(encodi
 OPS = {s["properties"]["op"]["const"]: s for s in SCHEMA["items"]["oneOf"]}  # the schema is the one list of ops
 ITEM = re.compile(r"^( *)- (.*)$")
 LABEL = re.compile(r"^\(([0-9]+[A-Z]*|[a-z]{1,6}|[A-Z])\)(?:\s|$)|^([0-9]+[A-Z]*)\.\s")  # "(2)" alone: "(2)(a) ..."
+RUN_IN = re.compile(r"^\d+[A-Z]*\.\s(?:[^—]*\.\s?—\s*)?\[?\(1\)\s")  # "10. (1) There shall be", "8. Rules.—(1) Subject to"
 FILE_ID = re.compile(r"^(preamble|art\.\d+[A-Z]*|s\.\d+[A-Z]*|sch\.\d+[A-Z]*)")  # sch.1A: a UK Schedule inserted
 
 
@@ -165,6 +166,8 @@ def structure(block, schedule=False):
             fits = [i for i in reversed(levels) if follows(label, stack[i][1])]
             depth = fits[0] if fits else levels[-1] if levels and label not in ("1", "a", "i", "A") else len(stack)
             stack = stack[:depth] + [(k, label)]
+            if k == "para" and RUN_IN.match(line):  # its (1) is on its own line: (2) is a sub-paragraph beside it
+                stack.append(("num", "1"))
             if entries:
                 line = re.sub(r"^\((\d+[A-Z]*)\)\s", r"\1. ", line)  # "(15) Sashtra Seema Bal." -> "15. Sashtra Seema Bal."
         elif line.startswith(("Provided", "Explanation")):

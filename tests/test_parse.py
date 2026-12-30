@@ -12,6 +12,7 @@ from build_repo import build, git
 from footnotes import parse, parse_all
 from pdf import pages
 from rebuild import rebuild
+from verify import breaks
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "sources" / "coi-2026-09-10.pdf"
@@ -162,6 +163,8 @@ def test_whole_constitution(whole):
     assert report["stray_closing_brackets"] <= 2  # the source's own: Sixth Schedule p. 330, Ninth Schedule p. 375
     assert fn["changes_understood"] >= 0.95 * fn["changes"], fn["not_understood"]
     assert not fn["markers_without_note"] and not fn["notes_without_marker"]
+    assert not {path: n for path, text in files.items() if (n := breaks(text))}
+    assert "Bodoland Territorial Council" not in files["schedule-6.md"]  # para. 3B: a footnote's, Assam's alone
 
 
 def test_whole_constitution_matches_m0(whole, tmp_path):
@@ -239,6 +242,47 @@ def test_rebuild_omitted_clauses_and_a_renumbering():
         ("The Constitution (Forty-third Amendment) Act, 1977", ["part-i/article-005a.md"])]
 
 
+SCHEDULE = [  # made up, after the Fifth, Sixth and Tenth Schedules and arts. 102 and 360
+    "CONTENTS",
+    "THE CONSTITUTION OF INDIA\nPREAMBLE\nWE, THE PEOPLE OF INDIA, having resolved to constitute India",
+    "PART I\nTHE UNION\n1. Example.—(1) A list—\n(a) one; and\n(b) two.\n"
+    "1[Explanation.—For the purposes of this clause, a Minister holds no office.]\n2(3)* * * *\n"
+    "1. Subs. by the Constitution (Fifty-second Amendment) Act, 1985, s. 3, for \u201c(2) For the purposes of this article, a "
+    "Minister holds no office.\u201d (w.e.f. 1-3-1985).\n"
+    "2. Cl. (3) omitted by the Constitution (Forty-fourth Amendment) Act, 1978, s. 41 (w.e.f. 20-6-1979).",
+    "1[FIRST SCHEDULE\n1. Councils.—(1) There shall be a Council:\nProvided that it may be small.\n(2) The Governor may make "
+    "rules.\nIn particular and without prejudice to the foregoing\npower, such rules may—\n(a) set its size; and\n(b) end it.\n"
+    "(3) The rules shall be laid.\n2[2. Powers.—(1) A Council in\n"
+    "1. Added by the Constitution (Seventh Amendment) Act, 1956, s. 2 (w.e.f. 1-11-1956).\n"
+    "2. Paragraph 2 has been amended in its application to the State of Assam by Act 44 of 2003, s. 2, so as to insert\n"
+    "\u201c2A. More powers.—(1) A Council may make laws on\n(a) industries;",
+    "(First Schedule)\n(Foot-note Continue),—\n(b) roads; and other",
+    "(First Schedule)\nways.\n(2) The laws shall be laid.\u201d.",
+    "(First Schedule)\nrespect of its area may make laws under the Act of\n1963. (20 of 1963)]\n1[3. Funds.—(1) There shall be a "
+    "Fund.\n(2) It shall be audited.]]\n4.The table follows.\n"
+    "1. Ins. by the Constitution (Forty-second Amendment) Act, 1976, s. 4 (w.e.f. 3-1-1977).",
+]
+
+
+def test_schedules_read_in_their_own_order():
+    """A paragraph's "(2)" is beside the "(1)" that runs on from its heading, also after a line that interrupts the
+    list; a footnote that runs over pages stays out of the law; "1963." and "4.The" are read for what they are; and
+    clauses put back into an article go beside its clauses, not into the last one's list."""
+    files, notes, report, trail = constitution.parse(SCHEDULE)
+    assert files["schedule-1.md"] == (
+        "# FIRST SCHEDULE\n\n- 1. Councils.—(1) There shall be a Council:\n    - *Provided that* it may be small.\n"
+        "  - (2) The Governor may make rules.\n\nIn particular and without prejudice to the foregoing\n\n"
+        "power, such rules may—\n\n    - (a) set its size; and\n    - (b) end it.\n  - (3) The rules shall be laid.\n"
+        "- 2. Powers.—(1) A Council in respect of its area may make laws under the Act of 1963. (20 of 1963)\n"
+        "- 3. Funds.—(1) There shall be a Fund.\n  - (2) It shall be audited.\n- 4. The table follows.\n")
+    assert notes["4.2"]["text"].endswith("(b) roads; and other ways. (2) The laws shall be laid.\u201d.")
+    assert not report["e1"]["provisions_not_round_tripping"]
+    amendments, _ = rebuild(files, notes, trail, "https://example.org")
+    assert amendments[0]["sections"][0]["files"]["part-i/article-001.md"].split("\n")[2:] == [
+        "- (1) A list—", "  - (a) one; and", "  - (b) two.", "- (2) For the purposes of this article, a Minister holds no office.",
+        "- (3) [before The Constitution (Forty-fourth Amendment) Act, 1978, s. 41: not quoted in the footnote]", ""]
+
+
 def test_brackets_opened_together_say_nothing_about_order():
     """A change inside another's brackets is placed after it. Not when both open at the same place ("3[4[15.]"):
     which came first can't be told. Nor when the outer one only renumbered what it encloses."""
@@ -273,6 +317,7 @@ def test_rebuild_whole_constitution(whole):
     before_44th = replay(amendments[:next(n for n, a in enumerate(amendments) if "Forty-fourth" in a["act"])])
     assert "\n- (7) The power conferred on a High Court" in before_44th["part-vi/chapter-v/article-226.md"]
     assert next(a["placed"] for a in amendments if "Thirty-eighth" in a["act"]).year == 1975
+    assert not {p: n for law in (base, replay(amendments)) for p, text in law.items() if (n := breaks(text))}
     late = [(a["act"], s["section"]) for a in amendments[1:] for s in a["sections"]
             if s.get("in_force") and a["placed"] > s["in_force"]]
     assert len(late) <= 5, late  # the 70th Amendment on art. 239AA, and four table rows in the First and Fourth Schedules

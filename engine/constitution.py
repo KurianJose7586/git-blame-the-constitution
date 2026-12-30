@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "ingest"))
 from footnotes import parse_all  # noqa: E402
+import ops  # noqa: E402
 from ops import ORDINALS, ROMANS, follows, structure  # noqa: E402
 
 # Footnote markers become tokens, which survive line joining, so each can be traced to the lines it covers:
@@ -33,7 +34,8 @@ NOTE = re.compile(r"^(\d+)(?:\.\s*|\s+)(?=\S)|^(\uf02a+)\s*|^(\*+)\s+(?=[A-Z])")
 NOTE_NEXT = re.compile(r"^(\d+)(?:\.\s*|\s+(?=[A-Z][a-z]))(?=\S)|^(\uf02a+)\s*|^(\*+)\s+(?=[A-Z])")
 PART = re.compile(r"^PART\s+([IVXL]+[A-Z]?)$")
 SCHEDULE = re.compile(rf"^(?:\d+\s+)?(?:THE\s+)?(?:((?i:{'|'.join(ORDINALS)}))\s+)?SCHEDULE$")  # "16 THE SCHEDULE": an Act's only one
-ENTRY = re.compile(r"^(\d+[A-Z]*)(?:\.\s|\.?\s*\*)")  # a Schedule's paragraph or entry: "1. Interpretation.—", "18.* * *"
+ENTRY = re.compile(r"^(\d{1,3}[A-Z]*)(?:\.\s|\.?\s*\*)")  # a Schedule's paragraph or entry: "1. Interpretation.—", "18.* * *"
+CONTINUED = re.compile(r"(?m)^\s*\(Foot-?note Continued?\)\W*$", re.I)
 CHAPTER = re.compile(r"^CHAPTER\s+([IVXL]+)\.\s*—\s*(.*)$")
 ACT_CHAPTER = re.compile(r"^CHAPTER\s*([IVXL]+[A-Z]?)$")  # "CHAPTERVII" in WIPO's IT Act
 ENACTING = re.compile(r"^(?:An Act\b|WHEREAS|AND WHEREAS|Now,?\s+THEREFORE|BE it enacted)")
@@ -381,6 +383,16 @@ LEADER = re.compile(r"\.{4,}|…")  # a table row: "1. Andhra Pradesh ........ 1
 WRAPS = re.compile(r"(?:\b(?:and|of|the|in|to|for|or|as|by)|,)$", re.I)
 
 
+def resumed(run, before, intro=""):
+    """(structure() of a Schedule's list, the lines the next one can carry on from). A list that a table or a heading
+    interrupted carries on from the lines before: it starts with a proviso, with a label that isn't a first one,
+    "(2)", or after a plain line that introduces it, "power, such regulations may—"."""
+    label = ops.LABEL.match(run[0])
+    first = label and (label[1] or label[2]) in ("1", "a", "i", "A")
+    before = before if label and not first or not label or label[1] and intro.endswith("—") else []
+    return structure("\n".join(before + run))[len(before):], before + run
+
+
 def schedule(lines):
     """A Schedule's lines as ([(file line, source)], [(text, source)] omitted). Headings ("PART A", "List I—Union
     List", "[Article 244(1)]", a form's number "III") are plain lines; entries and paragraphs ("1.", "(1)", "(a)")
@@ -393,17 +405,18 @@ def schedule(lines):
         prev = blocks[-1] if blocks else None
         heading = bool(HEAD.match(text) or caps(text) and not ENTRY.match(text))
         title = (prev and (prev[0] or re.search(r"[.:;—\])]$", flat(prev[1][-1]))) and len(text) <= 90
-                 and text[0].isupper() and not done(text) and not (ENTRY.match(text) or LABEL.match(text))
+                 and text[0].isupper() and not done(text) and not (ENTRY.match(text) or LABEL.match(text) or text.startswith(("Provided", "Explanation")))
                  )  # "Languages", "Validation of certain Acts and Regulations"
         starts = ENTRY.match(text) or LABEL.match(text) or text.startswith(("Provided", "Explanation", "“", '"'))
         wraps = WRAPS.search(flat(prev[1][-1])) or caps(flat(prev[1][-1])) and caps(text) if prev else False
         if prev and prev[0] and wraps and not HEAD.match(text) and not HEAD.match(flat(prev[1][-1])) and not starts:
             prev[1].append(line)  # a heading that wraps: "Provisions as to ... Scheduled Areas and" / "Scheduled Tribes"
-        elif heading or title or not prev or prev[0] or starts and (done(prev[1][-1]) or LEADER.search(prev[1][-1])):
+        elif heading or title or not prev or prev[0] or starts and (
+                done(prev[1][-1]) or LEADER.search(prev[1][-1]) or prev[1][-1].rstrip().endswith(END) and line.startswith(OPEN)):
             blocks.append([bool(heading or title), [line]])
         else:
             prev[1][-1] = join(prev[1][-1], line.strip())
-    out, omitted, run = [], [], []
+    out, omitted, run, before = [], [], [], []
 
     def flush():
         kept = []
@@ -412,9 +425,10 @@ def schedule(lines):
             gone = not w or re.fullmatch(r"\([^)\s]+\)|\d+[A-Z]*", w.rstrip(". ")) and "*" in flat(p)  # "7. ***."
             (omitted if gone else kept).append((w, p))
         if kept:
+            depths, before[:] = resumed([w for w, _ in kept], before, next((t for t, _ in reversed(out) if t), ""))
             out.append(("", None))
             out.extend(("  " * depth + "- " + line, p) for (depth, line), (_, p) in
-                       zip(structure("\n".join(w for w, _ in kept)), kept))
+                       zip(depths, kept))
         run.clear()
 
     for is_heading, sources in blocks:
@@ -445,7 +459,15 @@ def parse(pages, act=False):
         start -= 1
     tops = Counter(running(s) for page in pages for s in [s for s in page.split("\n") if s.strip()][:3])
     heads = {line for line, n in tops.items() if line and n >= max(3, len(pages) // 3)}
+    carries = False
     for i in range(start, len(pages)):
+        # "(Foot-note Continue),—": the page is all the last note's, and so is each after it until the note's text ends.
+        # The Sixth Schedule's note on para. 3 quotes paras. 3A and 3B, Assam's alone, over two pages
+        if notes and (carries or CONTINUED.search(pages[i])):
+            rest = clean(i + 1, CONTINUED.sub("", pages[i]), heads)[0]
+            notes[list(notes)[-1]] += " " + flat("\n".join(rest))
+            carries = not done(rest[-1])
+            continue
         body, page_notes, paired = clean(i + 1, pages[i], heads)
         stop = next((j for j, line in enumerate(body)  # the Appendices, or a Bill's statement after an Act
                      if re.fullmatch(r"APPENDIX\s+I|STATEMENT OF OBJECTS AND REASONS", flat(line))), None)
@@ -522,6 +544,10 @@ def parse(pages, act=False):
         elif kind == "schedule":
             path = f"schedule-{unit[1]}.md"
             put(path, f"# {flat(unit[2])}", unit[2])  # as printed: "FIRST SCHEDULE", "THE FIRST SCHEDULE"
+            # misprints that hide an entry: "**-***12. Application of Acts", a dash between two notes' markers, and
+            # "3.The Bodoland Territorial Areas District", no space
+            unit[3][:] = [re.sub(rf"^((?:{TOKEN.pattern})*\d{{1,3}}\.)(?=[A-Z][a-z])", r"\1 ",
+                                 re.sub(f"^((?:{TOKEN.pattern})+)-(?={POINT})", r"\1", line)) for line in unit[3]]
             lines, omitted = schedule(unit[3])
             report["schedules"] = report.get("schedules", 0) + 1
             for text, source in lines:
@@ -627,15 +653,17 @@ def e1_words(text):
 
 def round_trip(lines):
     """(provisions that read back the same, [those that don't]): each of a file's lists, re-read by structure()."""
-    good, bad, items = 0, [], []
+    good, bad, items, before, intro = 0, [], [], [], ""
     for line in lines + [""]:
         if m := re.match(r"^( *)- (.*)$", line):
             items.append((len(m[1]) // 2, m[2]))
             continue
         if items:  # a list ends where a plain line starts: a Schedule has one per heading
             plain = [re.sub(r"^\*(Provided[^*]*|Explanation)\*", r"\1", text) for _, text in items]
-            wrong = [text for (d, text), again in zip(items, structure("\n".join(plain))) if (d, text) != again]
+            depths, before = resumed(plain, before, intro)
+            wrong = [text for (d, text), again in zip(items, depths) if (d, text) != again]
             good, bad, items = good + len(items) - len(wrong), bad + wrong, []
+        intro = line or intro
     return good, bad
 
 

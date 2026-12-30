@@ -86,14 +86,17 @@ def key(label, roman):
 
 def breaks(text):
     """Siblings out of order or repeated, over a file's labelled lists. A list that starts afresh just after a
-    proviso or an Explanation at its depth is that provision's own (ops.owned), not more of the siblings."""
+    proviso or an Explanation at its depth is that provision's own (ops.owned), and one that starts afresh under a
+    heading (a Schedule's next Part) is another list: neither is more of the siblings."""
     lists, after_unlabelled = defaultdict(list), set()
-    for suffix, _, _, depth in nodes(text):
+    lines, last = text.split("\n"), 0
+    for suffix, first, _, depth in nodes(text):
+        headed, last = any(line.strip() for line in lines[last:first]), first + 1
         m = re.fullmatch(r"(.*)\(([^)]+)\)", suffix)
         if not m:
             after_unlabelled.add(depth)
             continue
-        if depth in after_unlabelled and m[2] in ("1", "a", "i", "A"):
+        if (headed or depth in after_unlabelled) and m[2] in ("1", "a", "i", "A"):
             lists[m[1], depth].append(None)  # where its own list starts
         after_unlabelled.discard(depth)
         lists[m[1], depth].append(m[2])

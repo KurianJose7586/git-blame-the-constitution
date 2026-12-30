@@ -1200,5 +1200,22 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **Not a measure of accuracy.** The rules were developed on these Acts. On Acts nobody had read they got 52% right (T20).
 - **The same law as the checked replays** (T18) in every file, for the IBC to August 2018 and the Arbitration Act to 2021, but for four (IBC s. 22; Arbitration ss. 11, 12 and 37). There a provision only partly applied: the replay keeps the part that did, and `amend` leaves the whole provision out.
 - **`verify`** reproduces 9 of the RTI Act's 13 amending commits exactly and 2 but for punctuation or spacing; one has no instruction to replay. The last is the DPDP Act's s. 44(3), whose words leave s. 8(1)(j)'s proviso standing where DoPT's text drops it. For the Constitution (M0) it is 3 of 4 exactly, and 1 but for punctuation or spacing.
-- **The Constitution's silver history** has footnotes, not amending text, so nothing can be replayed. `verify` flags 9 of its 443 commits for numbering. One is a real mistake in the parse: art. 360's clause (5) sits inside clause (4). The other 8 haven't been read.
+- **The Constitution's silver history** has footnotes, not amending text, so nothing can be replayed. `verify` flags 9 of its 443 commits for numbering. One is a real mistake in the parse: art. 360's clause (5) sits inside clause (4). The other 8 were read next, below.
 - `--model` is tested against a stand-in, not yet against the real model.
+
+## 2026-12-30 (later still): the Constitution's numbering flags
+
+**How:** each of the 9 flagged commits read against the PDF's text, the causes fixed, and `out/constitution-current` and `out/constitution-silver` built again (the old ones are kept beside them, `.stale-2026-12-30`).
+
+| | Before | After |
+|---|---|---|
+| Numbering breaks in the current text | 28, in four Schedules | 0 |
+| Versions, of 444, with a break anywhere | 444 | 0 |
+| Commits `verify` flags for numbering | 9 | 0 |
+| E1: files whose words match / provisions that read back the same | 483 of 483 / 2760 | 483 of 483 / 2756 |
+
+- **A footnote was in the law.** The Sixth Schedule's note on para. 3 runs over two more pages ("Foot-note Continue"), and most of paras. 3A and 3B, which apply in Assam alone, had been read as part of para. 3. They are back in the note. E1 can't see this: it compares the files with the lines the parser took for the law. This is the only change to the law's words, and it was in all 444 versions.
+- **A clause put back into an article** took the indent of the line before it, so it landed in the last clause's list: arts. 213(4), 360(5) and 366(21). Arts. 102(2) and 191(2) took the indent of the Explanation that had replaced them. Only the first version of 366, 102 and 191 was wrong from the start, which is why `verify`, which looks at what a commit adds, hadn't flagged them.
+- **Schedules:** "(2)" is now beside the "(1)" that runs on from a paragraph's heading, and a list that a table or a line of text interrupts carries on after it. "1963. (20 of 1963)" is no longer read as an entry, and paras. 12 and 20B and the Bodoland entry, joined to the one before by misprints, stand alone.
+- **Two of the nine were the checker's:** a list that starts again under a new heading (the First Schedule's tables, Part III of the Sixth's) isn't a break, and `eval/verify.py` no longer says so. The UK count of 122 flags (T22) hasn't been taken again since.
+- **Scores don't move:** every saved answer of every model, scored again, gets the same result. The IBC's Schedules 8 and 11 also read better; `out/ibc` hasn't been built again.
