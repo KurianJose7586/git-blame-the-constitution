@@ -1,6 +1,7 @@
 """The amend tool: what it applies, what it leaves alone, and what it says about both."""
 import ast
 import json
+import sys
 import tomllib
 from pathlib import Path
 
@@ -156,3 +157,22 @@ def test_lint_names_the_new_section_for_a_repealed_criminal_law(tmp_path, capsys
         ("section-003.md:3", f"{bns}; section 377 has no counterpart")]
     monkeypatch.setattr(lint, "WENT", {})  # without the table it says only which law replaced the old one
     assert {f[4] for f in lint.lint(cli.load(tmp_path)) if f[0] == "repealed"} == {bns, bnss}
+
+
+def test_the_table_of_repealed_sections():
+    import lint
+    table = {law: {k: v for k, v in went.items()} for law, went in lint.WENT.items()}
+    assert [table["IPC"][n] for n in ("302", "420", "376", "82", "309", "ch.XVII")] == [["103(1)"], ["318(4)"], ["64", "65(1)"], ["20"], [], ["XVII"]]
+    assert [table["CrPC"][n] for n in ("154", "438", "482", "105I")] == [["173"], ["482"], ["528"], ["121"]]
+    assert [table["IEA"][n] for n in ("65B", "27", "88")] == [["63"], ["23(2)"], []]
+
+
+def test_section_table_reads_and_matches():
+    sys.path.append(str(Path(cli.__file__).resolve().parents[1] / "ingest"))
+    from section_table import sections, table
+    old = sections("1. Theft.\n2. Affray.\nenacted as follows:\nCHAPTER I\n1. Theft.\u2014Whoever takes movable property dishonestly commits theft.\n"
+                   "2. Subs. by Act 3 of 1951, for \u201cx\u201d.\n1[2. Affray.\u2014Whoever fights in a public place disturbs the public peace.\n", "2")
+    new = sections("enacted by Parliament as follows:\u2014\nCHAPTER IV\n1. This Act applies to India.\n2. (1) Whoever fights in a publicplace disturbs the\npublic peace.\n"
+                   "(2) The fine is one thousand rupees.\n", "2")
+    assert list(old) == ["1", "2"] and "Subs." not in old["1"][1]
+    assert table(old, new, {}) == {"1": [], "2": ["2(1)"], "ch.I": ["IV"]}

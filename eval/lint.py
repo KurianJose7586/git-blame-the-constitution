@@ -35,10 +35,8 @@ PLACE = re.compile(rf"\b(?:(?P<nth>(?i:{'|'.join(ORDINALS)}))\s+Schedule|Schedul
 REPEALED = {"IPC": "Bharatiya Nyaya Sanhita, 2023", "CrPC": "Bharatiya Nagarik Suraksha Sanhita, 2023",
             "IEA": "Bharatiya Sakshya Adhiniyam, 2023"}
 OLD = re.compile(r"(?P<IPC>Indian Penal Code)|(?P<CrPC>Code of Criminal Procedure)(?!,?\s*1898)|(?P<IEA>Indian Evidence Act)|(?P<said>said Code)")
-# where each old section went, if ingest/criminal_laws.py has made the table: the Bureau whose table it is doesn't allow
-# copies without its permission, so it isn't in the repository or the package
-TABLE = Path(__file__).resolve().parents[1] / "sources" / "criminal-laws" / "repealed.json"
-WENT = json.loads(TABLE.read_text(encoding="utf-8")) if TABLE.exists() else {}
+# where each old section went: our own table, made by ingest/section_table.py from the laws' texts
+WENT = json.loads(Path(__file__).with_name("repealed.json").read_text(encoding="utf-8"))
 VALUES = {"I": 1, "V": 5, "X": 10, "L": 50}
 
 
@@ -155,7 +153,7 @@ def went(law, unit, name, prefix=""):
         return ""
     to = WENT[law].get(prefix + name)
     if not to:
-        return f"{unit} {name} " + ("isn't in the official table" if to is None else "has no counterpart")
+        return f"{unit} {name} " + ("isn't in the table" if to is None else "has no counterpart")
     return f"{unit} {name} is now {unit}{'s' * (len(to) > 1)} {' and '.join(to)}"
 
 

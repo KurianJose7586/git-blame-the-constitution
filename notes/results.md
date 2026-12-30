@@ -1316,3 +1316,19 @@ The 14:
 - **s. 60 goes after clause (c), not (ca),** because our 2021 text has no clause (ca).
 - **Four are left to do by hand:** ss. 20 and 66, where the model's answer didn't fit the law, and ss. 39 and 70, where its answer was cut off before the end.
 - **The 55 the rules applied** were not read again here.
+
+## 2026-12-30 (night): our own table of where the repealed criminal laws' sections went
+
+**How:** `ingest/section_table.py` reads the six laws' own texts (the new three from the Ministry of Home Affairs, the old three from WIPO Lex, amended up to Act 34 of 2019; URLs in `sources/criminal-laws/acts/SOURCES.txt`, hashes in `notes/sources.sha256`) and puts each old section where most of its wording is. The result, `eval/repealed.json`, is committed and ships with `amend`, so the linter now names the new section on any computer. This replaces the NCRB table, which stays on this PC as a check only.
+
+- **What it holds:** every section and Chapter of the old laws: IPC 574 sections, CrPC 535, Evidence Act 185. An empty entry means no counterpart, which includes sections repealed long before 2024.
+- **On wording alone** it gives NCRB's section for 1,222 of the 1,271 old sections both have (96%). The run length and the two cut-offs were chosen while looking at that comparison, so 96% isn't a blind score.
+- **The rest were decided by reading both laws,** and are listed in the script's `READ`. NCRB's table showed where to look; the answers come from the texts. They are mostly definitions, the coin and stamp offences now merged into BNS ss. 178 to 181, and sections split in two. Claude read them, not a person.
+- **It now differs from NCRB in 2 of 1,339 sections and Chapters:**
+  - **CrPC s. 10:** NCRB says deleted. Its sub-sections (2) and (3), on sharing out work and urgent applications, are BNSS s. 8(7) and (8), without the Assistant Sessions Judges.
+  - **IPC s. 29A** ("electronic record"): NCRB says deleted. We point to BNS s. 2(39), which gives words the IT Act defines that Act's meaning.
+- **Judgements to know about:** sedition (IPC s. 124A) and attempted suicide (s. 309) are given no counterpart, as in NCRB's table. BNS ss. 152 and 226 are near them but are different offences.
+- **Sub-sections are named only when one clearly holds the text,** so some entries say "section 70" where NCRB says "70(2)". The table can be less exact there, not wrong.
+- **Not checked by a second source:** the entries NCRB lacks, nearly all long-repealed IPC sections and Chapter headings.
+- **The linter on the same 13 laws:** the same 95 citations, each with the same new sections as before, apart from sub-sections named or left out (POCSO ss. 32 and 42).
+- **The public report** (DELIVERABLES.md 6) no longer needs NCRB's permission for its section pairs.

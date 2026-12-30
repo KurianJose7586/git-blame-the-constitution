@@ -1,4 +1,5 @@
-"""Where each section and Chapter of the three criminal laws repealed on 1 July 2024 went, for `amend lint`.
+"""The official answer to where each section and Chapter of the three criminal laws repealed on 1 July 2024 went, to
+check our own table (ingest/section_table.py) against; it prints where the two differ.
 
     uv run ingest/criminal_laws.py sources/criminal-laws sources/criminal-laws/repealed.json
 
@@ -62,4 +63,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     laws = {old: table((Path(sys.argv[1]) / f"SectionTable{new}.html").read_text(encoding="utf-8-sig")) | MISSED.get(old, {}) for old, new in LAWS.items()}
     Path(sys.argv[2]).write_text(json.dumps(laws).replace("}, ", "},\n") + "\n", encoding="utf-8", newline="\n")
-    print({k: len(v) for k, v in laws.items()})
+    ours = json.loads((Path(__file__).resolve().parents[1] / "eval" / "repealed.json").read_text(encoding="utf-8"))
+    whole = lambda to: {t.split("(")[0] for t in to}
+    for law, went in laws.items():
+        print(law, len(went), "differ:", {k: (ours[law].get(k), v) for k, v in went.items() if k not in ours[law] or whole(ours[law][k]) != whole(v)})
