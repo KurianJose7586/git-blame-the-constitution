@@ -83,7 +83,7 @@ sh model/build-silver.sh
 
 An audit on 24 Nov ([notes/audit-2026-11-24.md](notes/audit-2026-11-24.md)) found errors that gave wrong text without an error in the parser, the rebuild, the executor and the reader; they're fixed and tested, and `notes/results.md` restates the numbers they changed.
 
-**The `amend` tool** applies an amending Act (a Gazette PDF or its text) to a folder of a law's files, and checks a law's repository commit by commit. It runs on a CPU and needs no model:
+**The `amend` tool** applies an amending Act (a Gazette PDF or its text) to a folder of a law's files, and checks a law's repository commit by commit. It needs Python 3.12 or newer, and runs on a CPU without a model:
 
 ```
 pip install git+https://github.com/KurianJose7586/git-blame-the-constitution
