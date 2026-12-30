@@ -17,7 +17,8 @@ person to check.
 verify replays each commit's amending text on the law before it and compares. It says which commits it reproduces,
 and which ones break the numbering, leave a quotation open or change a file their text doesn't name.
 
-lint lists a law's references to provisions it doesn't have, and gaps and slips in its numbering (eval/lint.py). A
+lint lists a law's references to provisions it doesn't have or to the repealed criminal laws, and gaps and slips in
+its numbering (eval/lint.py). A
 flag can be the law's own mistake, a provision omitted on purpose, or one lost when the text was parsed.
 
 Exit code: 0 when nothing needs a person, 1 when something does, 2 when it couldn't run.
@@ -239,7 +240,7 @@ def cmd_lint(a):
     if not any(map(file_id, files)):
         stop(f"{a.law}: no law files (section-001.md, article-015.md, schedule-1.md)")
     found = lint(files)
-    for kind, title in (("reference", "References to provisions that aren't there"), ("order", "Labels out of order or repeated"),
+    for kind, title in (("reference", "References to provisions that aren't there"), ("repealed", "Citations of the criminal laws repealed on 1 July 2024"), ("order", "Labels out of order or repeated"),
                         ("gap", "Gaps in the numbering (often a provision omitted by an amendment)")):
         flags = [f for f in found if f[0] == kind]
         if flags:

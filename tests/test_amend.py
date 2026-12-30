@@ -112,7 +112,7 @@ def test_the_package_holds_every_module_the_tool_imports():
 def test_lint_flags_only_the_laws_own_broken_references(tmp_path, capsys):
     text = {1: "Sections 2 and 3 and sub-section (2) of section 2 apply.",  # all there
             2: "- (1) Under clause (a) of sub-section (2) or section 9.\n- (2) Persons—\n  - (a) one;\n  - (c) two.",  # no 9; no (b)
-            3: "Sections 193 and 228, and for the purposes of section 196, of the Indian Penal Code, and section 40 of that Act.",
+            3: "Sections 193 and 228, and for the purposes of section 196, of the Factories Act, and section 40 of that Act.",
             4: "Under sub-section (3) of section 2, clause (d) and the Second Schedule. The Fifth Schedule to the Constitution applies.",
             6: "Sections 14-I to 14K (both inclusive), 16 and 17 of the Telecom Act; the omission of section 5."}
     for n, body in text.items():
@@ -133,3 +133,26 @@ def test_labels_past_z_and_twenty():
     law = lambda *labels: "\n".join(f"- ({x}) text" for x in labels)
     assert breaks(law("y", "z", "za", "zb")) == 0 and breaks(law("z", "zb", "za")) == 1
     assert breaks(law("i", "ii", "xxviii", "xxix", "xxx")) == 0
+
+
+def test_lint_names_the_new_section_for_a_repealed_criminal_law(tmp_path, capsys, monkeypatch):
+    import lint  # the numbers it is given here are made up
+    monkeypatch.setattr(lint, "WENT", {"IPC": {"193": ["1"], "228": ["2"], "196": ["3", "4(1)"], "377": []},
+                                       "CrPC": {"262": ["5"], "265": ["6"], "195": ["7"], "ch.XXVI": ["VIII"]}})
+    text = {1: "Within the meaning of sections 193 and 228, and for the purposes of section 196, of the Indian Penal Code (45 of 1860).",
+            2: "The Code of Criminal Procedure, 1973 applies; sections 262 to 265 (both inclusive) of the said Code do not.",
+            3: "Section 195 and Chapter XXVI of the Code of Criminal Procedure, 1973, and section 377 of the Indian Penal Code.",
+            4: "The Code of Criminal Procedure, 1898, section 2 of this Act and the Code of Civil Procedure, 1908."}
+    for n, body in text.items():
+        (tmp_path / f"section-00{n}.md").write_text(f"# {n}. Heading.\n\n{body}\n", encoding="utf-8")
+    assert cli.main(["lint", str(tmp_path)]) == 1
+    said = [line.strip().split(": ", 1) for line in capsys.readouterr().out.split("\n") if line.startswith("  ")]
+    bns, bnss = "now the Bharatiya Nyaya Sanhita, 2023", "now the Bharatiya Nagarik Suraksha Sanhita, 2023"
+    assert [(where, wrong.split(": ")[-1]) for where, wrong in said] == [
+        ("section-001.md:3", f"{bns}; section 193 is now section 1; section 228 is now section 2; section 196 is now sections 3 and 4(1)"),
+        ("section-002.md:3", bnss),
+        ("section-002.md:3", f"{bnss}; section 262 is now section 5; section 265 is now section 6"),
+        ("section-003.md:3", f"{bnss}; section 195 is now section 7; Chapter XXVI is now Chapter VIII"),
+        ("section-003.md:3", f"{bns}; section 377 has no counterpart")]
+    monkeypatch.setattr(lint, "WENT", {})  # without the table it says only which law replaced the old one
+    assert {f[4] for f in lint.lint(cli.load(tmp_path)) if f[0] == "repealed"} == {bns, bnss}

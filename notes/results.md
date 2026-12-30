@@ -1281,3 +1281,15 @@ The 14:
 - **Is any other article like it?** All 37 footnotes that record no change to the text were read: no other one replaces an article.
 - **Left as printed:** art. 367(4), which C.O. 272 added for Jammu and Kashmir, is only stars in the body, with its words in Appendix II, so our art. 367 lacks it. C.O. 44's 1952 change to art. 370's Explanation is in a footnote only, so the history lacks it. The proviso to art. 370(3) reads "the recommendation of the clause (2) of Legislative Assembly of the State" for its one day in force, which is how the PDF prints it.
 - **Lint:** the Constitution's broken references are the three articles listed above; art. 370's is gone.
+
+## 2026-12-30 (night): `amend lint` finds citations of the repealed criminal laws
+
+**How:** `eval/lint.py` flags each citation of the Indian Penal Code, the Code of Criminal Procedure, 1973 and the Indian Evidence Act, all repealed on 1 July 2024. `ingest/criminal_laws.py` reads the National Crime Records Bureau's (NCRB) correspondence tables, so that the flag can name the new section. Run on the same 13 laws.
+
+- **95 citations flagged.** 40 name sections or Chapters, 75 in all and 49 different ones; every one of the 49 is in the table. The other 55 name only the law.
+- **No false alarm seen:** Claude read the list of flags, not a person. The 1898 Code, the Code of Civil Procedure and other laws' sections are left alone.
+- **An out-of-date citation isn't an error.** Section 8 of the General Clauses Act, 1897 reads a reference to a repealed law as one to the law that re-enacted it. The report has to say so.
+- **The matches were checked against a second source,** the Bureau of Police Research and Development's (BPR&D) comparison PDFs. The two give 1,146 old sections in common (IPC 524, CrPC 457, Evidence Act 165), and share a new section for 1,145; the other is IPC s. 29A, a definition, which NCRB calls deleted. Three IPC sections NCRB leaves out (142, 232, 249) come from BPR&D. Another 122 are in NCRB's table alone, so unchecked.
+- **The table isn't published.** NCRB's [copyright statement](https://www.ncrb.mha.gov.in/copyright-statement) allows downloading, but copying any part, or any other use, needs its permission; the BPR&D's PDFs are marked with their author's copyright. Everything stays in `sources/criminal-laws/`, which isn't committed. Without the table, `amend lint` says only which law replaced the old one.
+- **Before the public report** (DELIVERABLES.md 6), which pairs old and new sections: NCRB's permission, or a table of our own made from the texts of the old and new laws.
+- **Not caught:** "Chapters XXIX and XXX of the Code" gives the law but not the Chapters, and of a range only the two ends are matched.

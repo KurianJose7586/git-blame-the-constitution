@@ -1,13 +1,15 @@
 """The law linter (PLAN.md M3; DELIVERABLES.md 6): references a law makes to provisions it doesn't have, and gaps
-or slips in its numbering.
+or slips in its numbering, and references to the three criminal laws repealed on 1 July 2024.
 
     uv run python -m amend.cli lint LAW
 
 lint(files) gives (kind, path, line, quote, what's wrong). It reads only a law's references to itself: "section 5 of
 the Companies Act, 2013" is another law's, and so is a bare "section 5" where the same provision has just named another
 law. When it can't tell, it says nothing. A flag isn't always the law's mistake: the provision may have been
-omitted on purpose, or lost when the text was parsed.
+omitted on purpose, or lost when the text was parsed. A reference to a repealed criminal law still works (section 8 of
+the General Clauses Act, 1897 reads it as the new law's), so that flag is about a citation out of date, not an error.
 """
+import json
 import re
 import sys
 from functools import lru_cache
@@ -30,6 +32,13 @@ GONE = re.compile(r"\bomission of\s+$|\[except[^\]]*$")  # a reference to what i
 ANOTHER = re.compile(r"\b(?:Act|Code|Ordinance|Sanhita|Adhiniyam|Regulations?|Rules|Order|Constitution)\b,?\s*(?:\(\w+ of )?\d{4}"
                      r"|\b(?:that|said|principal|those|repealed|Income-tax|Companies|Penal|Procedure) (?:Act|Code)\b")
 PLACE = re.compile(rf"\b(?:(?P<nth>(?i:{'|'.join(ORDINALS)}))\s+Schedule|Schedule\s+(?P<roman>[IVX]+)|(?P<folder>Chapter|Part)\s+(?P<number>[IVXL]+[A-Z]?))\b")
+REPEALED = {"IPC": "Bharatiya Nyaya Sanhita, 2023", "CrPC": "Bharatiya Nagarik Suraksha Sanhita, 2023",
+            "IEA": "Bharatiya Sakshya Adhiniyam, 2023"}
+OLD = re.compile(r"(?P<IPC>Indian Penal Code)|(?P<CrPC>Code of Criminal Procedure)(?!,?\s*1898)|(?P<IEA>Indian Evidence Act)|(?P<said>said Code)")
+# where each old section went, if ingest/criminal_laws.py has made the table: the Bureau whose table it is doesn't allow
+# copies without its permission, so it isn't in the repository or the package
+TABLE = Path(__file__).resolve().parents[1] / "sources" / "criminal-laws" / "repealed.json"
+WENT = json.loads(TABLE.read_text(encoding="utf-8")) if TABLE.exists() else {}
 VALUES = {"I": 1, "V": 5, "X": 10, "L": 50}
 
 
@@ -120,6 +129,36 @@ def placed(m, own, folders, path):
     return f"sch.{n}" in own or not any(i.startswith("sch.") for i in own)
 
 
+def repealed(files):
+    for path, text in files.items():
+        if INSTRUCTION.search(text):
+            continue
+        for n, line in enumerate(text.split("\n"), 1):
+            law, found = None, sorted([*chains(line), *((m.start(), m.end(), "place", m) for m in PLACE.finditer(line))], key=lambda f: f[0])
+            for m in OLD.finditer(line):
+                law = law if m["said"] else m.lastgroup  # "the said Code": the one the line has named
+                at, link, said = m.start(), re.compile(r"(?:\s*\([^)]*\))?[\s,]*of\s+(?:the\s+)?"), []
+                for start, end, u, ways in reversed([f for f in found if f[1] <= m.start()]):
+                    if not law or not link.fullmatch(line[end:at]):
+                        break
+                    at, link = start, AND
+                    if u == "place" and ways["folder"] == "Chapter":
+                        said = [went(law, "Chapter", ways["number"], "ch.")] + said
+                    elif u == "section":
+                        said = [went(law, "section", way[0]) for way in ways] + said
+                if said or law and not m["said"]:
+                    yield "repealed", path, n, line[at:m.end()], f"now the {REPEALED[law]}" + "".join(f"; {s}" for s in dict.fromkeys(said) if s)
+
+
+def went(law, unit, name, prefix=""):
+    if law not in WENT:
+        return ""
+    to = WENT[law].get(prefix + name)
+    if not to:
+        return f"{unit} {name} " + ("isn't in the official table" if to is None else "has no counterpart")
+    return f"{unit} {name} is now {unit}{'s' * (len(to) > 1)} {' and '.join(to)}"
+
+
 def numbering(files):
     seen = sorted((int(m[1]), m[2]) for p in files if (m := re.fullmatch(r"(?:s|art)\.(\d+)(\w*)", file_id(p) or "")))
     have = {n for n, _ in seen}
@@ -140,4 +179,4 @@ def numbering(files):
 
 
 def lint(files):
-    return list(dict.fromkeys([*references(files), *numbering(files)]))
+    return list(dict.fromkeys([*references(files), *repealed(files), *numbering(files)]))
