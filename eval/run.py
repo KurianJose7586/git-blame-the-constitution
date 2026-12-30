@@ -3,8 +3,8 @@ produces (decision 4).
 
     uv run eval/run.py regex out/examples/*.jsonl history/*.yaml --by law,silver
 
-A system is `regex` (engine/baseline.py) or FILE.py:FUNCTION, a function from an item's input to its output, the
-JSON of engine/ops.schema.json. Items are model/examples.py's records, or the amending provisions of a hand-written
+A system is `regex` (engine/baseline.py), FILE.py:FUNCTION, a function from an item's input to its output, the JSON of
+engine/ops.schema.json, or saved:FILE, the answers an earlier run kept with --save, scored again (use --runs 1). Items are model/examples.py's records, or the amending provisions of a hand-written
 history (M0), whose after-text nobody derived from the baseline but which have no gold operations. Per stratum
 (--by, item fields) it prints, as a table for notes/results.md:
 
@@ -143,9 +143,15 @@ def main(argv=None):
     parser.add_argument("--runs", type=int, default=5, help="runs per item, for determinism")
     parser.add_argument("--save", help="write each item's output and scores here")
     args = parser.parse_args(argv)
-    system, rows = load_system(args.system), []
+    saved = None
+    if args.system.startswith("saved:"):
+        lines = Path(args.system.removeprefix("saved:")).read_text(encoding="utf-8").splitlines()
+        saved = {r["id"]: r["got"] for r in map(json.loads, lines)}
+    system, rows = saved is None and load_system(args.system), []
     for path in args.items:
         for item in items(path):
+            if saved is not None:
+                system = lambda _: saved[item["id"]]
             start = time.perf_counter()
             outputs = [system(item["input"])]
             seconds = time.perf_counter() - start

@@ -45,27 +45,27 @@ Each deliverable has a definition of done. A deliverable isn't finished until ev
 
 **Milestone:** M4.
 
-- [ ] Runs on a daily schedule within free GitHub Actions minutes.
-- [ ] Opens a pull request with the edit operations, the diff and the verification report for every new amending act it detects.
+- [ ] Runs on a daily schedule within free GitHub Actions minutes. *Built (`watcher/watch.py`); a run takes 29 seconds. Started by hand until the schedule is turned on.*
+- [ ] Opens a pull request with the edit operations, the diff and the verification report for every new amending act it detects. *Tested without the network, for the laws in `history/`; needs a repository setting, and no real Act has gone through yet.*
 - [ ] Median time from detection to pull request of 15 minutes or less.
-- [ ] Sends an alert when a source can't be fetched, and supports dropping a PDF in by hand.
-- [ ] Follows each site's terms and never works around a CAPTCHA.
+- [x] Sends an alert when a source can't be fetched, and supports dropping a PDF in by hand.
+- [x] Follows each site's terms and never works around a CAPTCHA.
 
 ## 6. Law linter reports
 
 **Milestone:** M3.
 
-- [ ] A public report of references to repealed IPC, CrPC and Evidence Act sections, each with the matching BNS, BNSS or BSA section.
-- [ ] Lists of dangling cross-references and numbering gaps.
-- [ ] Precision of at least 90% on a hand-checked sample of 200 flags.
+- [ ] A public report of references to repealed IPC, CrPC and Evidence Act sections, each with the matching BNS, BNSS or BSA section. *Drafted for 12 Acts, not published.*
+- [ ] Lists of dangling cross-references and numbering gaps. *In the same draft.*
+- [ ] Precision of at least 90% on a hand-checked sample of 200 flags. *Not met: 176 of 202 (87%), read by Claude.*
 
 ## 7. IndiaAmend-200
 
 **Milestone:** frozen at the start of M2, released at M4.
 
 - [ ] 200 hand-checked Indian amendments, each with gold edit operations and the gold resulting text, split by amending act.
-- [ ] A datasheet covering sources, labelling procedure, reviewer agreement and licence.
-- [ ] An evaluation script that reproduces the paper's numbers.
+- [ ] A datasheet covering sources, labelling procedure, reviewer agreement and licence. *Written (`eval/INDIAAMEND.md`); the licence is open until the release.*
+- [x] An evaluation script that reproduces the paper's numbers. *`eval/run.py saved:FILE` gives every reported score again from the saved answers (31 Dec); the answers are private with the set.*
 
 ## 8. Write-ups
 

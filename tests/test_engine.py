@@ -392,6 +392,9 @@ def test_the_harness_scores_the_law_produced(tmp_path):
     assert len(rows) == 16 and sum(r["exact"] for r in rows) == 12  # as engine/replay.py has it
     saved = [json.loads(line) for line in (tmp_path / "items.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [(r["act"], r["got"], r["exact"]) for r in saved] == [(r["item"]["act"], r["got"], r["exact"]) for r in rows]
+    for name, r in (("items", {**item, "id": "x", "input": "", "law": "l"}), ("answers", {"id": "x", "got": json.dumps(gold)})):
+        (tmp_path / f"{name}.jsonl").write_text(json.dumps(r), encoding="utf-8")  # saved answers, scored again
+    assert main([f"saved:{tmp_path / 'answers.jsonl'}", str(tmp_path / "items.jsonl"), "--runs", "1"])[0]["exact"]
 
 
 def test_the_verifier_flags_what_breaks_an_invariant():
