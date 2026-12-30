@@ -90,9 +90,10 @@ pip install git+https://github.com/KurianJose7586/git-blame-the-constitution
 git clone https://github.com/india-law/rti-act
 amend verify rti-act
 amend apply rti-act amending-act.pdf result
+amend lint rti-act
 ```
 
-`apply` writes the amended law, the edit operations and a report to a new folder. A provision goes in whole or not at all, and the report lists what a person must do or check. `--model` asks Sanshodhan for what the rules can't do, from a server you run ([model card](model/CARD.md)). A scanned PDF needs Tesseract. In this repository, run it as `uv run python -m amend.cli`.
+`apply` writes the amended law, the edit operations and a report to a new folder. A provision goes in whole or not at all, and the report lists what a person must do or check. `--model` asks Sanshodhan for what the rules can't do, from a server you run ([model card](model/CARD.md)). `lint` lists references to provisions the law doesn't have, and gaps in its numbering. A scanned PDF needs Tesseract. In this repository, run it as `uv run python -m amend.cli`.
 
 Tests: `uv run pytest` and `node --test reader/app.test.mjs`.
 

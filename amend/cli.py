@@ -1,7 +1,8 @@
-"""amend: apply an amending Act to a law's files, or check a law's repository.
+"""amend: apply an amending Act to a law's files, or check a law or its repository.
 
     amend apply LAW ACT OUT [--only NAME] [--model]
     amend verify REPO
+    amend lint LAW
 
 LAW is a folder of a law's files, one per section (a repository of https://github.com/india-law, say). ACT is the
 amending Act, a Gazette PDF or its text. OUT, a new folder, gets the amended law in law/, the edit operations in
@@ -15,6 +16,9 @@ person to check.
 
 verify replays each commit's amending text on the law before it and compares. It says which commits it reproduces,
 and which ones break the numbering, leave a quotation open or change a file their text doesn't name.
+
+lint lists a law's references to provisions it doesn't have, and gaps and slips in its numbering (eval/lint.py). A
+flag can be the law's own mistake, a provision omitted on purpose, or one lost when the text was parsed.
 
 Exit code: 0 when nothing needs a person, 1 when something does, 2 when it couldn't run.
 """
@@ -31,6 +35,7 @@ ROOT = HERE if (HERE / "engine").is_dir() else HERE.parent  # installed, the fol
 sys.path[:0] = [str(ROOT / d) for d in ("engine", "eval", "model", "ingest")]
 from baseline import baseline  # noqa: E402
 from examples import example, folders, named  # noqa: E402
+from lint import lint  # noqa: E402
 from ops import EditError, apply, file_id  # noqa: E402
 from reconstruct import load, provisions  # noqa: E402
 from replay import LEVELS, norm  # noqa: E402
@@ -229,6 +234,22 @@ def cmd_verify(a):
     return bool(bad)
 
 
+def cmd_lint(a):
+    files = load(a.law)
+    if not any(map(file_id, files)):
+        stop(f"{a.law}: no law files (section-001.md, article-015.md, schedule-1.md)")
+    found = lint(files)
+    for kind, title in (("reference", "References to provisions that aren't there"), ("order", "Labels out of order or repeated"),
+                        ("gap", "Gaps in the numbering (often a provision omitted by an amendment)")):
+        flags = [f for f in found if f[0] == kind]
+        if flags:
+            print(f"{title}: {len(flags)}")
+            for _, path, line, quote, wrong in flags:
+                print(f"  {path}:{line}: {quote}: {wrong}" if path else f"  {wrong}: {quote}")
+    print(f"{len(files)} files, {len(found)} flags.")
+    return bool(found)
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):  # a Windows console's code page can't print every quotation
         if hasattr(stream, "reconfigure"):
@@ -243,6 +264,9 @@ def main(argv=None):
     s = sub.add_parser("verify", help="check a law's repository, commit by commit")
     s.add_argument("repo")
     s.set_defaults(run=cmd_verify)
+    s = sub.add_parser("lint", help="find a law's broken references and numbering gaps")
+    s.add_argument("law")
+    s.set_defaults(run=cmd_lint)
     a = p.parse_args(argv)
     return int(a.run(a))
 

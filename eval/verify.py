@@ -76,19 +76,22 @@ def moved(before, after, path, first, end):
     return out
 
 
+LONG = [t + u for t in ("", "x", "xx", "xxx", "xl", "l") for u in ("", *ROMANS[:9])]  # (xxix): ROMANS stops at xx
+
+
 def key(label, roman):
-    base = max((r for r in ROMANS if label.startswith(r)), key=len, default="") if roman else ""
+    base = max((r for r in LONG if label.startswith(r)), key=len, default="") if roman else ""
     label = re.sub(r"^(\d*)Z(?=[A-Z])|^z(?=[a-z])", lambda m: f"{m[1] or ''}@" if m[0] != "z" else "`", label)
     if m := re.fullmatch(r"(\d+)([A-Z@]*)", label):  # UK numbering: (1ZA) comes before (1A), (za) before (a)
         return int(m[1]), m[2]
-    return (ROMANS.index(base), label[len(base):]) if base else (ord(label[0].lower()), label[1:])
+    return (LONG.index(base), label[len(base):]) if base else (ord(label[0].lower()), label[1:])
 
 
-def breaks(text):
-    """Siblings out of order or repeated, over a file's labelled lists. A list that starts afresh just after a
-    proviso or an Explanation at its depth is that provision's own (ops.owned), and one that starts afresh under a
-    heading (a Schedule's next Part) is another list: neither is more of the siblings."""
-    lists, after_unlabelled = defaultdict(list), set()
+def lists(text):
+    """A file's labelled lists, as ([(label, line) ...], whether they are roman), with (None, line) where a list starts
+    afresh. One that does so just after a proviso or an Explanation at its depth is that provision's own (ops.owned),
+    and one that does so under a heading (a Schedule's next Part) is another list: neither is more of the siblings."""
+    found, after_unlabelled = defaultdict(list), set()
     lines, last = text.split("\n"), 0
     for suffix, first, _, depth in nodes(text):
         headed, last = any(line.strip() for line in lines[last:first]), first + 1
@@ -97,14 +100,24 @@ def breaks(text):
             after_unlabelled.add(depth)
             continue
         if (headed or depth in after_unlabelled) and m[2] in ("1", "a", "i", "A"):
-            lists[m[1], depth].append(None)  # where its own list starts
+            found[m[1], depth].append((None, first))  # where its own list starts
         after_unlabelled.discard(depth)
-        lists[m[1], depth].append(m[2])
-    n = 0
-    for ls in lists.values():
-        roman = all(re.match(r"[ivx]", x) for x in ls if x) and any(x in ROMANS[1:] for x in ls)  # (i), (ii): not (i), (j)
-        n += sum(key(a, roman) >= key(b, roman) for a, b in zip(ls, ls[1:]) if a and b)
-    return n
+        found[m[1], depth].append((m[2], first))
+    for ls in found.values():
+        names = [x for x, _ in ls if x]  # (i), (ii): not (i), (j)
+        yield ls, all(re.match(r"[ivx]", x) for x in names) and any(x in ROMANS[1:] for x in names)
+
+
+def slip(a, b, roman):
+    """Whether label b can't come after a. (za) can come after (z), as in Indian Acts, or before (a), as in UK ones."""
+    if a[0] == b[0] == "z" and len(b) > 1:
+        return a >= b
+    return key(a, roman) >= key(b, roman)
+
+
+def breaks(text):
+    """Siblings out of order or repeated, over a file's labelled lists."""
+    return sum(slip(a, b, roman) for ls, roman in lists(text) for (a, _), (b, _) in zip(ls, ls[1:]) if a and b)
 
 
 def unpaired(text):

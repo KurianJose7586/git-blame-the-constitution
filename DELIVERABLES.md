@@ -39,7 +39,7 @@ Each deliverable has a definition of done. A deliverable isn't finished until ev
 - [x] Installs with pip and runs on a CPU.
 - [x] `amend apply <act> <amending act PDF or text>` writes the edit operations, the patched files and a verification report.
 - [x] `amend verify` checks an existing repository.
-- [ ] `amend lint` runs the linter.
+- [x] `amend lint` runs the linter.
 
 ## 5. Gazette watcher
 

@@ -27,6 +27,7 @@ packages = ["amend"]
 "engine/ops.schema.json" = "amend/engine/ops.schema.json"
 "engine/reconstruct.py" = "amend/engine/reconstruct.py"
 "engine/replay.py" = "amend/engine/replay.py"
+"eval/lint.py" = "amend/eval/lint.py"
 "eval/run.py" = "amend/eval/run.py"
 "eval/verify.py" = "amend/eval/verify.py"
 "model/examples.py" = "amend/model/examples.py"

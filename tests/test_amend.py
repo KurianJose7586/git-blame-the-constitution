@@ -107,3 +107,29 @@ def test_the_package_holds_every_module_the_tool_imports():
                 seen.add(path.stem)
                 todo.append(path)
     assert {ours[n].relative_to(ROOT).as_posix() for n in seen} == {f for f in listed if f.endswith(".py")}
+
+
+def test_lint_flags_only_the_laws_own_broken_references(tmp_path, capsys):
+    text = {1: "Sections 2 and 3 and sub-section (2) of section 2 apply.",  # all there
+            2: "- (1) Under clause (a) of sub-section (2) or section 9.\n- (2) Persons—\n  - (a) one;\n  - (c) two.",  # no 9; no (b)
+            3: "Sections 193 and 228, and for the purposes of section 196, of the Indian Penal Code, and section 40 of that Act.",
+            4: "Under sub-section (3) of section 2, clause (d) and the Second Schedule. The Fifth Schedule to the Constitution applies.",
+            6: "Sections 14-I to 14K (both inclusive), 16 and 17 of the Telecom Act; the omission of section 5."}
+    for n, body in text.items():
+        (tmp_path / f"section-00{n}.md").write_text(f"# {n}. Heading.\n\n{body}\n", encoding="utf-8")
+    (tmp_path / "schedule-1.md").write_text("# The First Schedule\n\n- 1. One.\n", encoding="utf-8")
+    assert cli.main(["lint", str(tmp_path)]) == 1
+    said = [line.strip() for line in capsys.readouterr().out.split("\n") if line.startswith("  ")]
+    assert said == ["section-002.md:3: section 9: there is no section 9",
+                    "section-004.md:3: sub-section (3) of section 2: section 2 has no (3)",
+                    "section-004.md:3: clause (d): no (d) here",
+                    "section-004.md:3: Second Schedule: there is no Second Schedule",
+                    "numbers with no section or article: 5",
+                    "section-002.md:6: - (c) two.: (c) after (a)"]
+
+
+def test_labels_past_z_and_twenty():
+    from verify import breaks
+    law = lambda *labels: "\n".join(f"- ({x}) text" for x in labels)
+    assert breaks(law("y", "z", "za", "zb")) == 0 and breaks(law("z", "zb", "za")) == 1
+    assert breaks(law("i", "ii", "xxviii", "xxix", "xxx")) == 0

@@ -1240,3 +1240,33 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **How it fails:** 56 answers don't apply, mostly because the quoted words aren't in the law or occur more than once. It also inserts whole clauses as words and targets the section where the heading is meant. In 14 answers only punctuation, spacing or capitals are wrong; the 4B has 10 such. The answers read normally, none was refused and one hit the token limit, so a serving fault is unlikely.
 - **Cost:** 5,558 seconds on two T4s for the 194 items, four at a time, is 57 GPU-seconds an item: $0.0024 to $0.0111 at $0.15 to $0.70 a GPU-hour, $0.0056 at the $0.35 used for the 1.7B. Loading the model isn't counted.
 - **The 4B's cost is an estimate.** Its three sets ran together: 1,433 items in 6,291 GPU-seconds, 4.4 an item. IndiaAmend-200's share, split by how long its requests took, is 8.3 an item. How many requests run at once differs for every system here, so read the costs as orders of magnitude.
+
+## 2026-12-30 (night): `amend lint`, and 14 broken references in the laws themselves
+
+**How:** `eval/lint.py`, run as `amend lint LAW` on 13 laws: the Constitution (as on 10 Sep 2026), the Insolvency Code as replayed to 2021, the RTI Act, POCSO, the Arbitration Act, and the consolidated texts of eight of T20's Acts. It checks a law's references to its own sections, sub-sections, clauses, Schedules, Chapters and Parts, and its numbering. References to other laws are left alone, and so is anything it can't tell apart from one.
+
+**Broken references: 25 flags, each read by Claude against the law's text, not by a person.**
+
+| What the flag shows | Flags |
+|---|---|
+| The law's own leftover: the provision named isn't there any more, or never was | 14 |
+| Our copy's fault: the parser lost or merged the provision, took in a State amendment, or kept text no longer in force | 10 |
+| False: the reference is to another Act | 1 |
+
+The 14:
+
+- **Constitution:** art. 323B(2) names art. 329A; art. 392, art. 391; art. 394, arts. 379, 380, 388 and 391. All are omitted or repealed.
+- **Insolvency Code (2021):** s. 239(2)(i) names s. 79(14)(f), where the clauses stop at (e); s. 240(2) names s. 208(2)(f), where they stop at (e), and s. 220(7), where the sub-sections stop at (6).
+- **Competition Act:** ss. 2 and 53N name s. 53A(1); s. 53A has had no sub-sections since the Finance Act, 2017.
+- **Motor Vehicles Act:** s. 212 names s. 163A, omitted; s. 64 names s. 63(2), which isn't there.
+- **Waqf Act:** s. 4 names its sub-section (3), and s. 106 names s. 14(7); neither is there.
+- **Companies Act:** s. 343(2) names clause (b)(iii) of its sub-section (1), which now has only (i) to (iii).
+- **IT Act:** s. 87(2)(w) names s. 52A, omitted.
+
+- **Not E10 yet.** That asks for 90% precision on 200 flags checked by hand. Here 24 of 25 are right about the text they were given, but only 14 of 25 are the law's fault, and the rules were tuned on these same laws.
+- **The Insolvency Code after the 2026 Act** has at least two more: s. 54P still names s. 74 and s. 77A still names s. 76, both of which that Act omits. Its other flags come from the 15 provisions the rules couldn't apply, so they are not counted.
+- **Numbering:** 122 gaps, not read one by one; most look like provisions omitted by amendments, which our files leave out. Of 143 labels out of order, 135 are in one file, the Companies Act's s. 470, which took in the Act's Schedules when it was parsed.
+- **Article 370 is out of date in `out/constitution-current`.** Its clause (1)(a) names art. 238, omitted. The declaration of 6 Aug 2019 under art. 370(3) replaced the whole article's text; the PDF still prints the old text in the body and gives the new one in a footnote and in Appendix III, and our parser took the body. **To fix before the Constitution is published**, in the current text and in the history.
+- **It finds our mistakes too:** the parse of the Arbitration Act has s. 31A inside s. 31, and the Companies Act's has lost s. 378ZI. Neither is fixed.
+- **`verify` shares the label check,** which now reads (za) after (z) and (xxix) after (xxviii) as in order.
+- **Not done:** references to the repealed IPC, CrPC and Evidence Act, which need the official correspondence tables, and a public report.
