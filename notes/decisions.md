@@ -262,4 +262,4 @@ The hard half was still 50 short. India Code holds three principal Acts both as 
 ## 2026-12-30: The Legislative Department's first reply
 
 - **Not permission yet.** On 25 Nov the Web Information Manager of legislative.gov.in passed the request to the India Code Section "for necessary action". No answer from that section so far, so nothing parsed from the Constitution PDF is published.
-- **India Code's support address rejects mail** (delivery failure, 24 Nov), so the request reached the Department only through the forward of 22 Nov. The follow-up goes to both officers in that thread (`permission-requests.md`).
+- **India Code's support address rejects mail** (delivery failure, 24 Nov), so the request reached the Department only through the forward of 22 Nov. The follow-up went to both officers in that thread on 30 Dec (`permission-requests.md`).

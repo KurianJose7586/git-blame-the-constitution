@@ -90,13 +90,13 @@ The Constitution text comes from legislative.gov.in, whose Copyright Policy asks
 - **support@indiacode.gov.in rejects mail:** a delivery failure for request 1 came back on 24 Nov 2026. Its second copy, of 30 Dec, has probably failed too.
 - **The Web Information Manager replied on 25 Nov 2026** to request 3: they passed it to the India Code Section "for necessary action", with you in copy. That is not permission. Nothing has come from that section yet.
 
-## Follow-ups, not sent
+## Follow-ups
 
-On 30 Dec 2026 requests 1 and 2 went out again as they stand above, to India Code's support desk and DoPT, instead of these. Request 1 therefore asked about API Setu (its point 2) once more; it is still not needed. The first below was rewritten after the reply above and can go now. Send the second only if DoPT has not replied by 20 January 2027, and mention the 30 December copy then. Record replies in `decisions.md`.
+On 30 Dec 2026 requests 1 and 2 went out again as they stand above, to India Code's support desk and DoPT, instead of these. Request 1 therefore asked about API Setu (its point 2) once more; it is still not needed. The first below was rewritten after the reply above and went to both officers on 30 Dec 2026. The second has not been sent: send it only if DoPT has not replied by 20 January 2027, and mention the 30 December copy then. Record replies in `decisions.md`.
 
 ### 1. India Code Section and the Web Information Manager
 
-**How:** "Reply all" to the Web Information Manager's email of 25 November 2026, so that it reaches the India Code Section too. Not to support@indiacode.gov.in, which rejects mail.
+**Sent 30 Dec 2026** as a reply to the Web Information Manager's email of 25 November, to them and the India Code Section.
 
 > Dear Sir/Madam,
 >
