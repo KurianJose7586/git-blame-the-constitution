@@ -85,9 +85,9 @@ The Constitution text comes from legislative.gov.in, whose Copyright Policy asks
 
 ---
 
-## Follow-ups, drafted 30 Dec 2026
+## Follow-ups, sent 30 Dec 2026
 
-No reply to any request is recorded in `decisions.md`. If one has come, or a request bounced, don't send its follow-up as it stands. Reply in the thread of the original message, so that the request is below it.
+Both went out from your own address on 30 Dec 2026, worded as below apart from any edits of yours. Record replies in `decisions.md`.
 
 ### 1. Legislative Department, and its Web Information Manager
 
