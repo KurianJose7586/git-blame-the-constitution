@@ -271,4 +271,4 @@ The hard half was still 50 short. India Code holds three principal Acts both as 
 - **It covers the laws in `history/`,** two today, and uses the rules only. The model stays out of the daily job: the 4B needs a GPU, or a 4-bit build nobody has scored.
 - **An Act that amends one of our laws in passing** is found by the law's name in an amending sentence, as the Data Protection Act's s. 44(3) was. A table of amendments, as in the Jammu and Kashmir Reorganisation Act's Fifth Schedule, isn't read, but the run fails and says the Act names the law.
 - **The alert is a failed run,** which GitHub mails out. The Acts already read are kept in the Actions cache; if that is ever lost, the next run takes the whole list as read, so an Act new that day would be missed.
-- **It starts by hand for now.** The daily schedule is two lines to add in `watch.yml`, and opening pull requests needs a repository setting.
+- **It runs daily from 31 Dec (your call),** at 08:47 in India. Opening pull requests also needs a repository setting.

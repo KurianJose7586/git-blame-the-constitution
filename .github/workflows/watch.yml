@@ -1,12 +1,12 @@
 # Look for new Acts, and open a pull request with the drafted change to each law we publish (watcher/watch.py).
-# By hand for now. To run it daily, add under `on:`
-#   schedule:
-#     - cron: "17 3 * * *"
+# Daily at 03:17 UTC (08:47 in India), or by hand. GitHub stops a schedule after 60 days with no commit to the repository.
 # Pull requests need Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
 # A failed run is the alert: GitHub mails it to the person who started the run, or last edited the schedule.
 name: Watch
 
 on:
+  schedule:
+    - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
       pdf:

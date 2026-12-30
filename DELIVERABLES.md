@@ -45,7 +45,7 @@ Each deliverable has a definition of done. A deliverable isn't finished until ev
 
 **Milestone:** M4.
 
-- [ ] Runs on a daily schedule within free GitHub Actions minutes. *Built (`watcher/watch.py`); a run takes 29 seconds. Started by hand until the schedule is turned on.*
+- [x] Runs on a daily schedule within free GitHub Actions minutes. *`watcher/watch.py`, daily from 31 Dec; a run takes about 30 seconds.*
 - [ ] Opens a pull request with the edit operations, the diff and the verification report for every new amending act it detects. *Tested without the network, for the laws in `history/`; needs a repository setting, and no real Act has gone through yet.*
 - [ ] Median time from detection to pull request of 15 minutes or less.
 - [x] Sends an alert when a source can't be fetched, and supports dropping a PDF in by hand.
