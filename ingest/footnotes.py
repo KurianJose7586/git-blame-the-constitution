@@ -22,9 +22,13 @@ NUMBERED = re.compile(r"^(?:Act\s+(?:of\s+)?)?(?:No\.\s*)?(\d+)\s+of\s+(\d{4})",
 NOTIFICATION = re.compile(r"^(?:the\s+)?(?:notification|notifn\.)(?:\s+No\.)?\s*(G\.\s*S\.\s*R\.\s*[\w()]+|S\.\s*O\.\s*[\w()]+)?",
                           re.I)
 NAMED = re.compile(r"^(?:the\s+)?([A-Z][^()]*?(?:\([^)]*\)[^()]*?)?\b(?:Act|Order|Ordinance|Regulations?|Rules)\b,?\s*\d{4})")
-SECTION = re.compile(r"\bss?\.\s*(\d+[A-Z]?(?:\([\w]+\))*)")
-WEF = re.compile(r"(?:w\.\s?e\.\s?f\.?|with effect from)\s*(\d{1,2})[-.](\d{1,2})[-.](\d{4})", re.I)  # "w.e.f 10-8-1975"
-OLD = re.compile(r"\bfor\s+[“\"]\s*(.+?)\s*[”\"]")
+SECTION = re.compile(r"\b(?:ss?|sec)\.\s*(\d+[A-Z]?(?: ?\(\w+\))*)")  # "s. 3(a)", "sec. 2 (ii)" (IBBI, UIDAI)
+WEF = re.compile(r"(?:w\.\s?(?:r\.\s?)?e\.\s?f\.?|with effect from)\s*(\d{1,2})[-.](\d{1,2})[-.](\d{4})", re.I)  # "w.e.f 10-8-1975"
+NAMING = r"\bfor\s+(?:the\s+(?:(?:words?|figures?|brackets?|letters?|expression|and)[\s,]+)+)?"
+OLD = re.compile(NAMING + r"(?:[“\"]\s*(.+?)\s*[”\"]|‘\s*([^‘’]+?)\s*’)")
+# "Clause (d) before substitution stood as under: “(d) has been convicted ...”": the whole provision, to the note's end
+STOOD = re.compile(r"\b(?:before|prior to)\s+(?:the\s+)?(?:substitution|omission)\b[^“\"‘]{0,60}[“\"‘]\s*(.+?)\s*[”\"’]\.?\s*[”\"]?\.?$", re.I)
+PARTS = re.compile(r"(?:^|[—:;.]\s*(?:and\s+|or\s+)?)\(\w+\)\s")
 PENDING = re.compile(r"not notif|to be notified|shall stand", re.I)
 # "Ins. by the 38th Amendment ... and omitted by the 44th ...", "... and subsequently cl. (4) renumbered as ...":
 # two changes in one note
@@ -63,21 +67,23 @@ def parse(text):
     # The instrument follows "by", but not every "by": "subs. by articles 230 and 231 by the Constitution (...)".
     tails = [rest[m.end():] for m in re.finditer(r"\bby\s+", rest)] or [rest.lstrip(" .,")]
     tail, instrument = next(((t, i) for t in tails if (i := instrument_of(t))), (tails[0], None))
-    section, wef = SECTION.search(tail), WEF.search(first)
+    section, wef, stood = SECTION.search(tail), WEF.search(first), STOOD.search(first)
     try:
         wef = wef and date(int(wef[3]), int(wef[2]), int(wef[1])).isoformat()
     except ValueError:  # "31-11-1956": no such day
         wef = None
     old = (OLD.search(first)  # what a change replaced: "for “X”", "The words “X” omitted", "Cl. (a) re-lettered"
            or re.search(r"[“\"]([^”\"]+)[”\"]\s+(?:\S+\s+){0,2}?omitted\b", first)
-           or re.search(r"(\(\w+\))\s+(?:shall stand\s+)?re-?(?:lettered|numbered)\b", first))
+           or re.search(r"(\(\w+\))\s+(?:shall stand\s+)?re-?(?:lettered|numbered)\b", first)
+           # one provision on one line; of several, the undoing would run their lines together
+           or (stood if stood and len(PARTS.findall(stood[1])) < 2 else None))
     k = kind[1].lower().replace("-", "") if kind else None
     return {
         "kind": KINDS.get(k, k),
         "instrument": instrument,
         "ibid": bool(kind) and not instrument and bool(re.search(r"\bibid\b", tail[:40])),
-        "section": section[1] if section else None,
-        "old": old[1] if old else None,
+        "section": section[1].replace(" ", "") if section else None,
+        "old": next(filter(None, old.groups()), None) if old else None,
         "wef": wef,
         "retrospective": "retrospective" in first,
         "pending": bool(PENDING.search(first)),

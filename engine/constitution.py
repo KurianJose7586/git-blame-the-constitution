@@ -227,12 +227,17 @@ def unstack(stream):
     Read in order it lands mid-sentence; put it beside them instead, as M0's RTI Act has it:
     "swear in the name of God / solemnly affirm". A label printed against its text, "(1)Where", "(a)the", gets its
     space. A heading that lost its full stop, "54. Power of Authority to make regulations—(1)" (the Aadhaar Act as
-    gazetted), gets it back."""
-    out, body = [], "(?=(?:[\x02\x04\x05][^\x03]*\x03)*(?:\\(1\\)|[A-Z]))"  # "for presentment—Presentment for payment must"
+    gazetted), gets it back, and so does one that lost its dash and ends its line, if its number is next: "7. Initiation
+    of ... by financial creditor." (IBBI's IBC)."""
+    out, last, body = [], 0, "(?=(?:[\x02\x04\x05][^\x03]*\x03)*(?:\\(1\\)|[A-Z]))"  # "for presentment—Presentment for payment must"
     for page, line in stream:
         if SCHEDULE.match(flat(line)):  # "3. Telecom—Ducts, Cables": a Schedule's entries have no headings
             body = r"(?=\(1\))"
         line = re.sub(r"^(\s*\d+-?[A-Z]*\.\s[^.—]{3,100}[a-z])—" + body, r"\1.—", line)
+        if (m := re.match(r"\s*(\d+)\.\s[A-Z][^.—–]{3,120}[a-z]\.\s*$", line)) and int(m[1]) == last + 1 and body.endswith("[A-Z]))"):
+            line = line.rstrip() + "—"
+        if m := re.match(r"\W*(\d+)[A-Z]*\.\s.*\.[\s\]]*[—–-]", flat(line)):
+            last = int(m[1])
         swear = out and re.search(r"swear\s+in\s+the\s+name\s+of\s+God", out[-1][1])
         if line.strip() == "solemnly affirm" and swear:
             prev = out[-1][1]

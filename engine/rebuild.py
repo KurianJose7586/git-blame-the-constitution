@@ -28,6 +28,8 @@ CHANGES = {"inserted", "added", "substituted", "omitted", "relettered", "renumbe
 # not changes to this text: one not in force ("shall stand substituted"), or one that applies only in some States
 # ("Paragraph 4 has been amended in its application to the State of Assam")
 ELSEWHERE = re.compile(r"shall stand|amended (?:in|to) its application")
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+ISSUED = re.compile(r"\bdated\s+(?:the\s+|by\s+)?(\d{1,2})(?:-|(?:st|nd|rd|th)?\s+)(\d{1,2}|(?:" + "|".join(MONTHS) + r")[a-z]*)(?:-|,?\s+)(\d{4})", re.I)
 LEAD = re.compile(r"^(?:\d+[A-Z]*\.\s|\(\w+\)\s)")  # a number or label a placeholder keeps: "239. ", "(2) "
 RELABEL = re.compile("(?:[\x02\x04\x05][^\x03]*\x03|\\s)*(\\(\\w+\\)|\\d+[A-Z]*\\.|\\[before [^\\]]*\\])")  # "(4)", "9."
 OMITTED_ARTICLE = re.compile(r"^\W*\[?(\d+)([A-Z]*)\.\s*\[?(.*?)\.?\]?\.?\s*—\s*(.*)$", re.S)
@@ -282,9 +284,9 @@ def when(group, notes):
     dated = [n["wef"] for n in notes if n["wef"]]
     if dated:
         return date.fromisoformat(min(dated))
-    issued = [m for n in notes if (m := re.search(r"\bdated\s+(\d{1,2})-(\d{1,2})-(\d{4})", n["text"]))]
+    issued = [m for n in notes if (m := ISSUED.search(n["text"]))]
     if issued:
-        return min(date(int(m[3]), int(m[2]), int(m[1])) for m in issued)
+        return min(date(int(m[3]), int(m[2]) if m[2].isdigit() else MONTHS.index(m[2][:3].lower()) + 1, int(m[1])) for m in issued)
     year = re.search(r"\b(1[89]\d\d|20\d\d)\b", group[0])
     return date(int(year[1]) if year else 1950, 1, 1)
 
@@ -328,7 +330,7 @@ def rebuild(files, provenance, trail, official, act="The Constitution of India",
     for group, es in groups.items():
         notes = [e[1] for e in es]
         own = any(n["wef"] for n in notes)
-        day = when(group, notes) if own else placed[group[0]]
+        day = max(when(group, notes) if own else placed[group[0]], enacted)  # an undated note can't come before the law
         section = group[1] or ""
         year = re.search(r"\b(1[89]\d\d|20\d\d)\b", group[0])  # same day: the later Act, each Act's sections together,
         deepest = max(e[4] for e in es)                              # then the inner change

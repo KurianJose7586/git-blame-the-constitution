@@ -11,7 +11,7 @@ import constitution
 from build_repo import build, git
 from footnotes import parse, parse_all
 from pdf import pages
-from rebuild import rebuild
+from rebuild import rebuild, when
 from verify import breaks
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -384,6 +384,27 @@ def test_act_mode_headings_the_linter_found_lost():
     assert sorted(files) == ["preamble.md", "schedule-1.md", "schedule-4.md", *(f"section-00{n}.md" for n in ("1", "2", "3", "4", "5", "5zi"))]
     assert files["section-004.md"].startswith("# 4. Hours for presentment.\n\nPresentment for payment")
     assert files["schedule-1.md"].startswith("# SCHEDULE I\n") and "Telecom—Ducts" in files["schedule-1.md"]
+
+
+def test_footnotes_in_the_regulators_forms():
+    """IBBI's and UIDAI's: "sec.", "w.r.e.f.", "for the words ‘...’", and the old provision quoted after the note."""
+    note = parse("Subs. by Act No. 8 of 2018, sec. 2 (ii), for clause (e) (w.r.e.f. 23-11-2017). Clause (e), before substitution, "
+                 "stood as under: “(e) a personal guarantor.”")
+    assert (note["section"], note["wef"], note["old"]) == ("2(ii)", "2017-11-23", "(e) a personal guarantor.")
+    assert parse("Subs. by Act 26 of 2018, sec. 2 for the word ‘repaid’ (w.e.f. 6-6-2018).")["old"] == "repaid"
+    assert parse("Subs. by Act 26 of 2018, s. 12, for the words and figures “section 5” (w.e.f. 6-6-2018).")["old"] == "section 5"
+    several = "Subs. by Act 26 of 2018, sec. 15, before substitution, the clauses as under: “(7) The Board may. (8) All decisions.”"
+    assert parse(several)["old"] is None  # two provisions, whose lines undoing it would run together
+    note = parse("Subs. by Notification No. G.S.R. 2922(E), dated 12th September, 2016, for sub-paragraph (vi).")
+    assert when((note["instrument"],), [note]).isoformat() == "2016-09-12"
+
+
+def test_act_mode_a_heading_that_lost_its_dash():
+    files = constitution.parse([
+        "An Act to amend the law of examples.\nBE it enacted by Parliament as follows:—\n6. Persons who may apply. –\nAny person may.\n"
+        "7. Initiation by a creditor.\n(1) A creditor may apply, namely:—\n(a) one.\n9. Not the next number.\n8. Form.—As prescribed."], act=True)[0]
+    assert sorted(files) == ["preamble.md", "section-006.md", "section-007.md", "section-008.md"]
+    assert files["section-007.md"].startswith("# 7. Initiation by a creditor.\n\n- (1) A creditor")
 
 
 def test_act_mode_t21s_base_defects():

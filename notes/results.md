@@ -1335,7 +1335,7 @@ The 14:
 
 ## 2026-12-30 (night): the linter's flags checked, for the public report (E10)
 
-**How:** every flag on the 13 laws was read against the source text (Claude, not a person). "Right" means what the flag says is true of the law itself, not only of our copy of it. The report is drafted in `out/lint-report.md`, which isn't committed or published.
+**How:** every flag on the 13 laws was read against the source text (Claude, not a person). "Right" means what the flag says is true of the law itself, not only of our copy of it. The report is drafted in `out/drafts/lint-report.md`, which isn't committed or published.
 
 | Kind | Flags | Right |
 |---|---|---|
@@ -1354,3 +1354,40 @@ The 14:
 - **Known and left:** page 8 of the Negotiable Instruments Act, where the footnotes don't pair, so s. 5's text sits under s. 6; Aadhaar s. 29(3); IT Act Second Schedule's two-column table; Arbitration s. 31A.
 
 **The Insolvency and Bankruptcy Code (Amendment) Act, 2026 leaves references behind.** It omits ss. 74 and 76 (its ss. 49 and 50) without amending s. 54P(1)(f) and (g) or s. 77A's Explanation, which cite them. It also gives s. 220 a sub-section (7) on appeals, though s. 240(2)(zzzb) already cites s. 220(7) for restitution. Checked in the Act's text; not checked for which of its sections are in force.
+
+## 2026-12-31: 11 central Acts as git repositories, on this PC only
+
+**How:** `sh publish/build-acts.sh` rebuilds each Act backwards from its consolidation's footnotes (`engine/rebuild.py --act`) and commits it forwards (`publish/build_repo.py`). Each repository has one commit per section of each amending instrument, the trailers, a tag for each year and a README with the disclaimer. None is published: the texts' reuse isn't cleared.
+
+| Act | Commits | Instruments | Files as enacted | Stand-ins for words not known | `amend verify`: to check |
+|---|---|---|---|---|---|
+| Aadhaar Act, 2016 | 35 | 2 | 72 | 9 | 0 |
+| Arbitration and Conciliation Act, 1996 | 37 | 4 | 122 | 17 | 0 |
+| Biological Diversity Act, 2002 | 44 | 3 | 77 | 39 | 0 |
+| Companies Act, 2013 | 241 | 40 | 521 | 158 | 7 |
+| Competition Act, 2002 | 87 | 5 | 72 | 60 | 0 |
+| Insolvency and Bankruptcy Code, 2016 (to 2021) | 114 | 8 | 293 | 6 | 3 |
+| Information Technology Act, 2000 | 48 | 9 | 99 | 37 | 1 |
+| Motor Vehicles Act, 1988 | 139 | 8 | 205 | 74 | 0 |
+| Negotiable Instruments Act, 1881 | 46 | 19 | 151 | 10 | 0 |
+| POCSO Act, 2012 | 14 | 4 | 57 | 5 | 0 |
+| Waqf Act, 1995 | 99 | 4 | 124 | 71 | 0 |
+
+- **The last commit is the consolidation as parsed,** in every file, blank lines aside. That says the rebuild loses nothing at the end; it says nothing about the earlier versions.
+- **Blame is the sound part, old text isn't always.** Where a footnote doesn't quote what it replaced, a bracketed stand-in says so. The Competition, Waqf and Motor Vehicles Acts have many, so their old versions aren't readable as law. They need the Act as first printed, as T20 did for the Motor Vehicles and IT Acts.
+- **Checked against the Gazette, where a text of the Act as enacted was already parsed** (sections and Schedules, letter for letter, ignoring punctuation and spacing):
+
+| | In the Gazette | The same | With a stand-in | Different |
+|---|---|---|---|---|
+| IBC, 2016 | 266 | 228 | 6 | 32 |
+| Aadhaar Act, 2016 | 58 | 38 | 7 | 13 |
+| Biological Diversity Act, 2002 | 65 | 23 | 27 | 15 |
+
+- **Why files differ, from the worst of each:** changes the consolidation gives no footnote for (IBC ss. 24, 30 and 31), UIDAI's own comments and notifications printed among its sections, and the Gazette copy's own misprints. Not every one was read.
+- **Three things now read,** which had left the IBC with 9 commits and 39 stand-ins, and the Aadhaar Act with 3 and 14:
+  - footnotes in the regulators' forms: "sec. 3(a)", "w.r.e.f.", "for the words ‘repaid’", and "Clause (d) before substitution stood as under: ...", taken only when it is a single provision;
+  - a notification's date in words ("dated 12th September, 2016");
+  - a section heading that lost its dash (IBC ss. 7 and 127, which sat inside ss. 6 and 126).
+- **Unchanged:** every other law's text parses as before. The Constitution's rebuilt history gains one commit and loses 3 of its 147 stand-ins; `out/constitution-silver` hasn't been rebuilt with it.
+- **The "to check" commits** are labels out of sequence and unpaired quotes, mostly in the Companies Act's Schedules III, V and VII. Not read yet.
+- **A build takes about four minutes** on Windows, nearly all of it `git commit`.
