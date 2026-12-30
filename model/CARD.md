@@ -35,6 +35,7 @@ Exact on IndiaAmend-200, beside other systems given the same task:
 | System | All (194) | Hard (94) | Formulaic (100) |
 |---|---|---|---|
 | Regular expressions | 52% | 0% | 100% |
+| Qwen3-32B, 4-bit, not trained for this, 5 examples in the prompt | 52% | 28% | 74% |
 | Sanshodhan on Qwen3-1.7B, our earlier model | 60% | 31% | 87% |
 | **Sanshodhan-4B** | **69%** | **41%** | **95%** |
 | Claude Haiku 5.5 | 69% | 52% | 84% |
@@ -44,10 +45,11 @@ How to read these:
 
 - **Hard and formulaic are defined by the regular expressions**: formulaic items are the ones they get right, so their 0% and 100% hold by construction.
 - **Against Claude Haiku 5.5** it is level over all, ahead on formulaic drafting and behind on hard drafting (39 items to 49, p = 0.053). Claude Opus 5.6 gets every hard item this model gets, and 33 more.
+- **Against Qwen3-32B**, untrained and answering without thinking, it is ahead on both halves (hard: 39 items to 26, p = 0.004). A 32B trained for this task was not tested.
 - **The UK 100% says little about hard cases.** That set is mostly stock drafting. None of its inputs or provisions are in the training data, but 2 items show law that a training example also shows.
 - **The development set chose this model over the 1.7B**, so its 80% may flatter. 33 of its items also show law that some synthetic training examples were built on. IndiaAmend-200 did not choose it and shares no law text with the training data.
 - **The labels aren't independent of Claude.** Claude drafted many of IndiaAmend-200's labels and read all of them; no lawyer or law student has reviewed them. This may favour the Claude models.
-- No 70B open model was tested, and the cost per item has not been measured.
+- No 70B open model was tested. The cost is roughly 8 GPU-seconds an item on a T4, estimated from a run that scored several sets at once.
 
 IndiaAmend-200 is private for now, so these Indian figures can't yet be reproduced from outside.
 

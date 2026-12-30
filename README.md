@@ -35,11 +35,11 @@ As of 30 Dec 2026:
 |---|---|
 | M0, a proof by hand | Public; the hand checks are left |
 | M1, the engine | Done |
-| M2, the model | [Sanshodhan-4B](https://huggingface.co/joserman/sanshodhan-4b) is published; a comparison with a 32B open model is running |
+| M2, the model | [Sanshodhan-4B](https://huggingface.co/joserman/sanshodhan-4b) is published and compared with four other systems; checks of the published copy are left |
 | M3, the Constitution and 20 Acts | Started: the whole Constitution is rebuilt, but not public until permission to reproduce it arrives |
 | M4, live updates, the benchmark and the paper | Not started |
 
-On IndiaAmend-200, 194 amendments to Indian law it wasn't trained on, the model gives exactly the right law for 69%, and for 41% of the hard half. The rule-based baseline gets 52% and 0%, and Claude Opus 5.6 gets 88% and 77%. Every answer still needs checking. The [model card](model/CARD.md) has the details.
+On IndiaAmend-200, 194 amendments to Indian law it wasn't trained on, the model gives exactly the right law for 69%, and for 41% of the hard half. The rule-based baseline gets 52% and 0%, Qwen3-32B without training gets 52% and 28%, and Claude Opus 5.6 gets 88% and 77%. Every answer still needs checking. The [model card](model/CARD.md) has the details.
 
 **M0.** Its public part is done (KICKOFF.md tasks T1–T9): the Constitution's Preamble and Article 15, and the whole Right to Information Act, 2005 (14 commits, including seven Second Schedule notifications up to CERT-In in 2023), build into git repositories whose blame matches the official footnotes. They're public, and reader v0 reads, blames and diffs them on any date. Left for the M0 gate: the hand checks in [notes/m0-gate.md](notes/m0-gate.md).
 

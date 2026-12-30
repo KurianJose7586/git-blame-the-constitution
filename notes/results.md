@@ -1219,3 +1219,24 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **Schedules:** "(2)" is now beside the "(1)" that runs on from a paragraph's heading, and a list that a table or a line of text interrupts carries on after it. "1963. (20 of 1963)" is no longer read as an entry, and paras. 12 and 20B and the Bodoland entry, joined to the one before by misprints, stand alone.
 - **Two of the nine were the checker's:** a list that starts again under a new heading (the First Schedule's tables, Part III of the Sixth's) isn't a break, and `eval/verify.py` no longer says so. The UK count of 122 flags (T22) hasn't been taken again since.
 - **Scores don't move:** every saved answer of every model, scored again, gets the same result. One item of IndiaAmend-200, the 101st Amendment's s. 16, still carries the old text of the Fifth and Sixth Schedules, before and after; it is left as it is, so scores stay comparable. The IBC's Schedules 8 and 11 also read better; `out/ibc` hasn't been built again.
+
+## 2026-12-30 (evening): T26: Qwen3-32B, untrained, on IndiaAmend-200: 52%, behind both of our small models
+
+**How:** `model/kaggle-32b.ipynb`, as set in M2.md's Gate section: Qwen3-32B's 4-bit AWQ build on two T4s, thinking off, the same prompt, operations and target IDs, answers up to 2,048 tokens, no retries, one run. The development set chose 5 examples in the prompt over none, 52 of 120 exact to 26. This completes the comparison.
+
+| System | Exact, hard (94) | Exact, formulaic (100) | Exact, all (194) | Words | Valid | Unintended | GPU-s/item | $/item |
+|---|---|---|---|---|---|---|---|---|
+| Regex baseline | 0% (by construction) | 100% (by construction) | 52% | | | | none | about 0 |
+| Qwen3-32B, 4-bit, 5 examples | 28% (26) | 74% | 52% (100) | 114 | 138 | 5 | 57 | about 0.0056 |
+| Sanshodhan, 1.7B | 31% (29) | 87% | 60% (116) | 131 | 151 | 3 | 10, one at a time | about 0.0010 |
+| **Sanshodhan-4B** | 41% (39) | 95% | 69% (134) | 144 | 160 | 4 | about 8 (estimate) | about 0.0008 (estimate) |
+| Claude Haiku 5.5, 5 examples | 52% (49) | 84% | 69% (133) | 151 | 167 | 2 | | 0.0018 |
+| Claude Opus 5.6, 5 examples | 77% (72) | 99% | 88% (171) | 175 | 182 | 0 | | 0.063 (0.032 in batch) |
+
+- **The 4B beats it on both halves:** hard +16 -3 (sign test, p = 0.004), formulaic +22 -1 (p < 0.001), all +38 -4. On the development set 96 to 52 (+45 -1), though that set chose the 4B.
+- **The 1.7B is ahead over all** (+26 -10, p = 0.01) and on the formulaic half (+17 -4, p = 0.007), and level on the hard half (+9 -6, p = 0.61).
+- **Both Claude models beat it on the hard half:** Haiku +24 -1, Opus +46 -0.
+- **What it shows:** on this task, training a 4B model did more than using an untrained one eight times its size. It says nothing about a trained 32B, one with thinking on or at full precision, or a 70B; none was run.
+- **How it fails:** 56 answers don't apply, mostly because the quoted words aren't in the law or occur more than once. It also inserts whole clauses as words and targets the section where the heading is meant. In 14 answers only punctuation, spacing or capitals are wrong; the 4B has 10 such. The answers read normally, none was refused and one hit the token limit, so a serving fault is unlikely.
+- **Cost:** 5,558 seconds on two T4s for the 194 items, four at a time, is 57 GPU-seconds an item: $0.0024 to $0.0111 at $0.15 to $0.70 a GPU-hour, $0.0056 at the $0.35 used for the 1.7B. Loading the model isn't counted.
+- **The 4B's cost is an estimate.** Its three sets ran together: 1,433 items in 6,291 GPU-seconds, 4.4 an item. IndiaAmend-200's share, split by how long its requests took, is 8.3 an item. How many requests run at once differs for every system here, so read the costs as orders of magnitude.
