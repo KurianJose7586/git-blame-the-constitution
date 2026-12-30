@@ -85,24 +85,28 @@ The Constitution text comes from legislative.gov.in, whose Copyright Policy asks
 
 ---
 
+## Reply, and a dead address
+
+- **support@indiacode.gov.in rejects mail:** a delivery failure for request 1 came back on 24 Nov 2026. Its second copy, of 30 Dec, has probably failed too.
+- **The Web Information Manager replied on 25 Nov 2026** to request 3: they passed it to the India Code Section "for necessary action", with you in copy. That is not permission. Nothing has come from that section yet.
+
 ## Follow-ups, not sent
 
-On 30 Dec 2026 requests 1 and 2 went out again as they stand above, to India Code's support desk and DoPT, instead of these. They serve as the reminder. Request 1 therefore asked about API Setu (its point 2) once more; it is still not needed. Send these only if there is no reply by 20 January 2027, and mention the 30 December copy then. Record replies in `decisions.md`.
+On 30 Dec 2026 requests 1 and 2 went out again as they stand above, to India Code's support desk and DoPT, instead of these. Request 1 therefore asked about API Setu (its point 2) once more; it is still not needed. The first below was rewritten after the reply above and can go now. Send the second only if DoPT has not replied by 20 January 2027, and mention the 30 December copy then. Record replies in `decisions.md`.
 
-### 1. Legislative Department, and its Web Information Manager
+### 1. India Code Section and the Web Information Manager
 
-**To:** support@indiacode.gov.in and atulkr.singh@gov.in, in reply to the requests of 21 and 22 November
-**Subject:** Re: Permission to reproduce Acts from India Code and legislative.gov.in in a non-commercial research project
+**How:** "Reply all" to the Web Information Manager's email of 25 November 2026, so that it reaches the India Code Section too. Not to support@indiacode.gov.in, which rejects mail.
 
 > Dear Sir/Madam,
 >
-> I wrote on 21 November 2026 to ask for permission to reproduce the text of the Constitution and of central Acts, as published on legislative.gov.in and India Code, in a non-commercial research project. I have not received a reply, and would be grateful for your help. My original message is below.
+> Thank you for forwarding my request to the India Code Section on 25 November 2026. May I ask whether it has been considered, and whether you need anything more from me?
 >
-> The request is for one thing: permission to reproduce that text, verbatim, with attribution and a link to the official text on every page, and a statement that it is unofficial and not legal advice.
+> The request is for one thing: permission to reproduce the text of central Acts and of the Constitution, as published on India Code and legislative.gov.in, in a non-commercial research project. The text would be verbatim, with attribution and a link to the official text on every page, and a statement that it is unofficial and not legal advice. The question about API Setu in my original message is no longer needed.
 >
-> Since I wrote, I have prepared the amendment history of the whole Constitution. I have not published it, and will not do so without permission.
+> The Constitution text is from "The Constitution of India (as on 10 September 2026)" on legislative.gov.in. If permission for that has to come from a different section, please let me know whom to write to.
 >
-> If this should go to another officer, or needs a particular form, please let me know and I will send it there. If permission can be given only for some of the material, or on conditions, that would help too.
+> I have prepared the amendment history of the whole Constitution. I have not published it, and will not do so without permission.
 >
 > Yours faithfully,
 > [Your name]

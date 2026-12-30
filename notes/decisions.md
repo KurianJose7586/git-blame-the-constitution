@@ -258,3 +258,8 @@ The hard half was still 50 short. India Code holds three principal Acts both as 
 
 - **The hard half is what exists, M2.md's fallback for too few hard items.** Every usable provision of T20's 29 Acts is labelled, and India Code showed no fourth clean pair. So the set is frozen with 94 hard items and 100 formulaic, and keeps its name. `eval/indiaamend.py` now writes the set when nothing is left to label even if the hard half is short, and says by how much. It still stops while a provision waits for a label, a label fails, or the formulaic half is short.
 - **More Acts in M3 make IndiaAmend-v2,** a new freeze with its own manifest. This one stays as pinned, so the scores M2 reports on it stay comparable.
+
+## 2026-12-30: The Legislative Department's first reply
+
+- **Not permission yet.** On 25 Nov the Web Information Manager of legislative.gov.in passed the request to the India Code Section "for necessary action". No answer from that section so far, so nothing parsed from the Constitution PDF is published.
+- **India Code's support address rejects mail** (delivery failure, 24 Nov), so the request reached the Department only through the forward of 22 Nov. The follow-up goes to both officers in that thread (`permission-requests.md`).
