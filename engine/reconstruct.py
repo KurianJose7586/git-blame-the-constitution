@@ -25,10 +25,10 @@ SKIP = re.compile(r"Short title|Repeal and savings|^Ord\.|Validation|(?:of|to) A
 LABEL = r"\((?:\d+[A-Z]*|[a-z]{1,6}|[A-Z]|[IVX]{2,5})\)\s"  # "(2A)", "(ii)", "(B)", "(II)"
 
 
-def provisions(text):
+def provisions(text, skipped=None):
     """An amending Act's sections as (number, heading, instructions), each instruction and each provision of a
     quoted block on a line of its own, as baseline() reads them. The short title, repeal and savings, and
-    amendments of other Acts are left out."""
+    amendments of other Acts are left out; `skipped`, a list, gets their (number, heading)."""
     text = text.replace("\f", "\n")
     if (start := text.lower().find("be it enacted")) < 0:
         raise ValueError("no \"be it enacted\": not an Act's text (an Ordinance's needs its own reading)")
@@ -46,6 +46,8 @@ def provisions(text):
         joined = re.sub(r"(?<=[—\s])(\(\d+\))(?=[A-Z])", r"\1 ", joined)  # "tribunal.—(1)A party" (the 2015 Act)
         joined = re.sub(r"\bProvided(?=(?:that|further|also)\b)", "Provided ", joined)  # "Providedfurther that"
         if SKIP.search(heading) or re.search(r"hereby repealed|such repeal", joined):
+            if skipped is not None:
+                skipped.append((number, heading))
             continue
         # A label starts a line after "—", ":", ";", ".", "; and" or "; or", not after a comma: "sub-sections (6),
         # (6A)"; so do a proviso and an Explanation, and a quoted block after "namely:—".

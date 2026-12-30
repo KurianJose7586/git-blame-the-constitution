@@ -82,3 +82,46 @@ The Constitution text comes from legislative.gov.in, whose Copyright Policy asks
 >
 > Yours faithfully,
 > [Your name]
+
+---
+
+## Follow-ups, drafted 30 Dec 2026
+
+No reply to any request is recorded in `decisions.md`. If one has come, or a request bounced, don't send its follow-up as it stands. Reply in the thread of the original message, so that the request is below it.
+
+### 1. Legislative Department, and its Web Information Manager
+
+**To:** support@indiacode.gov.in and atulkr.singh@gov.in, in reply to the requests of 21 and 22 November
+**Subject:** Re: Permission to reproduce Acts from India Code and legislative.gov.in in a non-commercial research project
+
+> Dear Sir/Madam,
+>
+> I wrote on 21 November 2026 to ask for permission to reproduce the text of the Constitution and of central Acts, as published on legislative.gov.in and India Code, in a non-commercial research project. I have not received a reply, and would be grateful for your help. My original message is below.
+>
+> The request is for one thing: permission to reproduce that text, verbatim, with attribution and a link to the official text on every page, and a statement that it is unofficial and not legal advice.
+>
+> Since I wrote, I have prepared the amendment history of the whole Constitution. I have not published it, and will not do so without permission.
+>
+> If this should go to another officer, or needs a particular form, please let me know and I will send it there. If permission can be given only for some of the material, or on conditions, that would help too.
+>
+> Yours faithfully,
+> [Your name]
+> [Institution, department]
+
+### 2. Department of Personnel and Training
+
+**To:** dirrti-dopt@nic.in, in reply to the request of 21 November
+**Subject:** Re: Corrections to the consolidated RTI Act on rti.dopt.gov.in, and permission to reproduce it
+
+> Dear Sir/Madam,
+>
+> I wrote on 21 November 2026 with six possible corrections to the consolidated Right to Information Act, 2005 on rti.dopt.gov.in, and to ask for permission to reproduce that text in a non-commercial research project. I have not received a reply. My original message is below.
+>
+> May I ask for two things:
+>
+> 1. Permission to reproduce the consolidated text, verbatim, with attribution to DoPT and a link to rti.dopt.gov.in on every page, or the name of the officer who can give it.
+> 2. Whether the corrections have reached the right section. The main one is that entry 27 of the Second Schedule, "Indian Computer Emergency Response Team.", inserted by G.S.R. 864(E) of 23 November 2023, was missing.
+>
+> Yours faithfully,
+> [Your name]
+> [Institution, department]

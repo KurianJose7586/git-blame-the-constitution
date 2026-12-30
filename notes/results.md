@@ -1182,3 +1182,23 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **Speed isn't comparable.** Ten requests ran at once, so the 30 seconds an item measured here includes waiting; the 1.7B's 10 seconds was one at a time. The 4B's cost an item has not been measured, so the 1.7B's $0.0010 must not be quoted for it.
 - **Not a clean test of size.** The 4B had 10,000 synthetic examples, not 47,439, and one pass, not two.
 - **Published 30 Dec** (T29): https://huggingface.co/joserman/sanshodhan-4b, revision 46752ee, by `model/kaggle-release.ipynb`. The three files, downloaded again without a login, are the ones uploaded. The published copy has not been served and scored again.
+
+## 2026-12-30 (later): `amend apply` and `amend verify`
+
+**How:** `amend/cli.py`, installed with pip in a clean environment and run on the Gazette PDFs, each Act on the result of the one before it. Rules only, no model.
+
+| Act | Provisions | Applied | Applied, to check | Not applied |
+|---|---|---|---|---|
+| IBC, 2017 Act | 8 | 8 | 0 | 0 |
+| IBC, second 2018 Act | 37 | 35 | 0 | 2 |
+| Arbitration, 2015 Act | 24 | 19 | 0 | 5 |
+| Arbitration, 2019 Act | 14 | 10 | 2 | 2 |
+| Arbitration, 2021 Act | 3 | 3 | 0 | 0 |
+| POCSO, 2019 Act | 10 | 7 | 0 | 3 |
+| All | 96 | 82 | 2 | 12 |
+
+- **Not a measure of accuracy.** The rules were developed on these Acts. On Acts nobody had read they got 52% right (T20).
+- **The same law as the checked replays** (T18) in every file, for the IBC to August 2018 and the Arbitration Act to 2021, but for four (IBC s. 22; Arbitration ss. 11, 12 and 37). There a provision only partly applied: the replay keeps the part that did, and `amend` leaves the whole provision out.
+- **`verify`** reproduces 9 of the RTI Act's 13 amending commits exactly and 2 but for punctuation or spacing; one has no instruction to replay. The last is the DPDP Act's s. 44(3), whose words leave s. 8(1)(j)'s proviso standing where DoPT's text drops it. For the Constitution (M0) it is 3 of 4 exactly, and 1 but for punctuation or spacing.
+- **The Constitution's silver history** has footnotes, not amending text, so nothing can be replayed. `verify` flags 9 of its 443 commits for numbering. One is a real mistake in the parse: art. 360's clause (5) sits inside clause (4). The other 8 haven't been read.
+- `--model` is tested against a stand-in, not yet against the real model.

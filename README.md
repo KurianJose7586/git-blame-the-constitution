@@ -2,7 +2,7 @@
 
 Every Indian law as a git repository, rebuilt automatically from the text of its amendments.
 
-Parliament changes laws with patches written in English: "for the words 'thirty days', the words 'fifteen days' shall be substituted". People still apply those patches by hand, and the Legislative Department's own dashboard lists central act texts as "under updation". This project trains a small model, **Sanshodhan-1.5B** ("sanshodhan" is Hindi for amendment), that turns amendment text into edit operations. A deterministic engine applies them and a verifier checks the result before anything is committed. The output is a git history of Indian law with blame, diff and time travel, kept current by a bot.
+Parliament changes laws with patches written in English: "for the words 'thirty days', the words 'fifteen days' shall be substituted". People still apply those patches by hand, and the Legislative Department's own dashboard lists central act texts as "under updation". This project trains a small model, [**Sanshodhan-4B**](https://huggingface.co/joserman/sanshodhan-4b) ("sanshodhan" is Hindi for amendment), that turns amendment text into edit operations. A deterministic engine applies them and a verifier checks the result before anything is committed. The output is a git history of Indian law with blame, diff and time travel, kept current by a bot.
 
 ## What exists at the end
 
@@ -10,7 +10,7 @@ Parliament changes laws with patches written in English: "for the words 'thirty 
 |---|---|
 | The law, in git | One repository per law, starting with the Constitution and 20 heavily amended central acts, with one commit per amendment |
 | The reader | Website: read any act as it stood on any date, blame, diff between dates, permanent links for citing |
-| Sanshodhan-1.5B and `amend` | The model on Hugging Face, plus a pip-installable command-line tool (apply, verify, lint) |
+| Sanshodhan-4B and `amend` | The model on Hugging Face, plus a pip-installable command-line tool (apply, verify, lint) |
 | Gazette watcher | A scheduled job that opens a pull request when a new amendment appears |
 | Law linter | Reports of references to repealed law (IPC to BNS, CrPC to BNSS, Evidence Act to BSA) and broken cross-references |
 | IndiaAmend-200 and write-up | A hand-checked benchmark, a paper, blog posts and a two-minute video |
@@ -23,13 +23,25 @@ Acceptance criteria for each one are in [DELIVERABLES.md](DELIVERABLES.md).
 |---|---|
 | [PLAN.md](PLAN.md) | Phased implementation plan (M0 to M4), key decisions, data model, architecture, compute, legal checks, risks, and how this runs alongside lost-in-transcription |
 | [KICKOFF.md](KICKOFF.md) | How M0 and M1 get built: file formats, commit format, reader data, tasks with done-when, and what needs you |
-| [M2.md](M2.md) | How M2 gets built: the task format, the datasets and IndiaAmend-200, the baselines, the model, the gate, and what needs you (a draft) |
+| [M2.md](M2.md) | How M2 gets built: the task format, the datasets and IndiaAmend-200, the baselines, the model, the gate, and what needs you |
 | [DELIVERABLES.md](DELIVERABLES.md) | Every deliverable with its definition of done |
 | [EXPECTED_RESULTS.md](EXPECTED_RESULTS.md) | Metrics, baselines, experiments, targets, and what you can still claim if a target is missed |
 
 ## Status
 
-M0's public part is done (KICKOFF.md tasks T1–T9): the Constitution's Preamble and Article 15, and the whole Right to Information Act, 2005 (14 commits, including seven Second Schedule notifications up to CERT-In in 2023), build into git repositories whose blame matches the official footnotes. They're public, and reader v0 reads, blames and diffs them on any date. Left for the M0 gate: the hand checks in [notes/m0-gate.md](notes/m0-gate.md).
+As of 30 Dec 2026:
+
+| Milestone | Where it stands |
+|---|---|
+| M0, a proof by hand | Public; the hand checks are left |
+| M1, the engine | Done |
+| M2, the model | [Sanshodhan-4B](https://huggingface.co/joserman/sanshodhan-4b) is published; a comparison with a 32B open model is running |
+| M3, the Constitution and 20 Acts | Started: the whole Constitution is rebuilt, but not public until permission to reproduce it arrives |
+| M4, live updates, the benchmark and the paper | Not started |
+
+On IndiaAmend-200, 194 amendments to Indian law it wasn't trained on, the model gives exactly the right law for 69%, and for 41% of the hard half. The rule-based baseline gets 52% and 0%, and Claude Opus 5.6 gets 88% and 77%. Every answer still needs checking. The [model card](model/CARD.md) has the details.
+
+**M0.** Its public part is done (KICKOFF.md tasks T1–T9): the Constitution's Preamble and Article 15, and the whole Right to Information Act, 2005 (14 commits, including seven Second Schedule notifications up to CERT-In in 2023), build into git repositories whose blame matches the official footnotes. They're public, and reader v0 reads, blames and diffs them on any date. Left for the M0 gate: the hand checks in [notes/m0-gate.md](notes/m0-gate.md).
 
 - Reader: https://kurianjose7586.github.io/git-blame-the-constitution/
 - [india-law/constitution](https://github.com/india-law/constitution) ([blame on Article 15](https://github.com/india-law/constitution/blame/main/part-iii/article-015.md))
@@ -47,7 +59,7 @@ python -m http.server 8123 --directory reader
 
 The same two commands work for `constitution`.
 
-M1 is done, its gate met on "every difference explained" ([notes/results.md](notes/results.md)). It built the edit operations and executor (`engine/ops.py`), a regex baseline (`engine/baseline.py`), and a replay of M0's history through both, which reproduces 12 of its 16 amendments exactly and 15 word for word:
+**M1** is done, its gate met on "every difference explained" ([notes/results.md](notes/results.md)). It built the edit operations and executor (`engine/ops.py`), a regex baseline (`engine/baseline.py`), and a replay of M0's history through both, which reproduces 12 of its 16 amendments exactly and 15 word for word:
 
 ```
 uv run engine/replay.py history/constitution.yaml history/rti-act.yaml
@@ -62,7 +74,7 @@ uv run engine/rebuild.py out/coi.txt out/constitution-silver.yaml
 uv run publish/build_repo.py out/constitution-silver.yaml out/constitution-silver
 ```
 
-T18 then rebuilt three more Acts from their amendments and checked them against official consolidations: the Insolvency and Bankruptcy Code to 2021, POCSO to 2019 and the Arbitration and Conciliation Act to 2021, every difference explained. M2 ([M2.md](M2.md)) has started: those replays give 75 checked examples of amending text and the edit operations it makes. From the downloads in `sources/` (hashes in `notes/sources.sha256`):
+T18 then rebuilt three more Acts from their amendments and checked them against official consolidations: the Insolvency and Bankruptcy Code to 2021, POCSO to 2019 and the Arbitration and Conciliation Act to 2021, every difference explained. Those replays gave **M2** ([M2.md](M2.md)) its first 75 checked examples of amending text and the edit operations it makes. From the downloads in `sources/` (hashes in `notes/sources.sha256`):
 
 ```
 uv run model/build-replays.py
@@ -70,6 +82,17 @@ sh model/build-silver.sh
 ```
 
 An audit on 24 Nov ([notes/audit-2026-11-24.md](notes/audit-2026-11-24.md)) found errors that gave wrong text without an error in the parser, the rebuild, the executor and the reader; they're fixed and tested, and `notes/results.md` restates the numbers they changed.
+
+**The `amend` tool** applies an amending Act (a Gazette PDF or its text) to a folder of a law's files, and checks a law's repository commit by commit. It runs on a CPU and needs no model:
+
+```
+pip install git+https://github.com/KurianJose7586/git-blame-the-constitution
+git clone https://github.com/india-law/rti-act
+amend verify rti-act
+amend apply rti-act amending-act.pdf result
+```
+
+`apply` writes the amended law, the edit operations and a report to a new folder. A provision goes in whole or not at all, and the report lists what a person must do or check. `--model` asks Sanshodhan for what the rules can't do, from a server you run ([model card](model/CARD.md)). A scanned PDF needs Tesseract. In this repository, run it as `uv run python -m amend.cli`.
 
 Tests: `uv run pytest` and `node --test reader/app.test.mjs`.
 

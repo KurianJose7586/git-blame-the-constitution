@@ -1,0 +1,109 @@
+"""The amend tool: what it applies, what it leaves alone, and what it says about both."""
+import ast
+import json
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from amend import cli
+from build_repo import build, git
+
+ROOT = Path(__file__).resolve().parents[1]
+ACT = """THE TEST (AMENDMENT) ACT, 2026
+BE it enacted by Parliament as follows:—
+1. Short title.—This Act may be called the Test (Amendment) Act, 2026.
+2. Amendment of section 7.—In section 7 of the principal Act, in sub-section (1), for the words "thirty days", the words "fifteen days" shall be substituted.
+3. Amendment of section 8.—In section 8 of the principal Act,—
+(a) in sub-section (1), for the words "a fee", the words "no fee" shall be substituted;
+(b) in sub-section (2), for the words "not there", the words "anything" shall be substituted.
+4. Amendment of section 9.—Section 9 of the principal Act shall be read with such changes as the officer thinks fit.
+"""
+
+
+@pytest.fixture
+def law(tmp_path):
+    folder = tmp_path / "law"
+    folder.mkdir()
+    for n, text in ((7, "- (1) The officer shall decide within thirty days."),
+                    (8, "- (1) Every request carries a fee.\n- (2) The fee is as prescribed."), (9, "Appeals lie to the Board.")):
+        (folder / f"section-00{n}.md").write_text(f"# {n}. Heading.\n\n{text}\n", encoding="utf-8")
+    (tmp_path / "act.txt").write_text(ACT, encoding="utf-8")
+    return folder
+
+
+def run(law, *more):
+    out = law.parent / "out"
+    code = cli.main(["apply", str(law), str(law.parent / "act.txt"), str(out), *more])
+    return code, {p.name: p.read_text(encoding="utf-8") for p in (out / "law").iterdir()}, {
+        r["section"]: r for r in json.loads((out / "edits.json").read_text(encoding="utf-8"))}, (out / "report.md").read_text(encoding="utf-8")
+
+
+def test_a_provision_goes_in_whole_or_not_at_all(law):
+    before = {p.name: p.read_text(encoding="utf-8") for p in law.iterdir()}
+    code, after, records, said = run(law)
+    assert code == 1  # a person is needed
+    assert "within fifteen days" in after["section-007.md"] and records["2"]["status"] == "applied"
+    assert after["section-008.md"] == before["section-008.md"]  # (a) applies, (b) doesn't: neither went in
+    assert records["3"]["status"] == records["4"]["status"] == "not applied"
+    assert "not found" in records["3"]["notes"][0] and "s. 3, Amendment of section 8" in said and "s. 1, Short title" in said
+    assert before == {p.name: p.read_text(encoding="utf-8") for p in law.iterdir()}  # the law given is untouched
+    with pytest.raises(SystemExit) as e:  # nor is an earlier result written over
+        run(law)
+    assert e.value.code == 2
+
+
+def test_the_model_is_asked_only_for_the_rest_and_never_trusted(law, monkeypatch):
+    import sanshodhan
+    asked = []
+
+    def system(source):
+        asked.append(source.split("\n", 1)[0])
+        return '[{"op": "SUBSTITUTE_WORDS", "target": "s.9", "old": "Board", "new": "Tribunal"}]' if "section 9" in source else "refused"
+    monkeypatch.setattr(sanshodhan, "system", system)
+    monkeypatch.setenv("SANSHODHAN_URL", "http://localhost:1")
+    monkeypatch.setenv("SANSHODHAN_MODEL", "x")
+    monkeypatch.setenv("SANSHODHAN_EXTRA", "{}")
+    code, after, records, said = run(law, "--model")
+    assert len(asked) == 2 and not any("section 7" in a for a in asked)
+    assert "Tribunal" in after["section-009.md"] and records["4"]["by"] == "model" and records["4"]["status"] == "check"
+    assert records["3"]["status"] == "not applied" and code == 1
+
+
+def test_only_and_what_cannot_run(law, monkeypatch):
+    code, _, records, _ = run(law, "--only", "section 7")
+    assert code == 0 and list(records) == ["2"]
+    monkeypatch.delenv("SANSHODHAN_URL", raising=False)
+    (law.parent / "act.txt").write_text("a letter", encoding="utf-8")
+    for more in ([], ["--model"]):
+        with pytest.raises(SystemExit) as e:
+            cli.main(["apply", str(law), str(law.parent / "act.txt"), str(law.parent / "out2"), *more])
+        assert e.value.code == 2 and not (law.parent / "out2").exists()
+
+
+def test_verify_passes_a_good_history_and_finds_a_bad_commit(tmp_path, capsys):
+    repo = build(ROOT / "history" / "constitution.yaml", tmp_path / "repo")
+    assert cli.main(["verify", str(repo)]) == 0
+    assert "4 amending commits" in capsys.readouterr().out
+    page = repo / "preamble.md"
+    page.write_text(page.read_text(encoding="utf-8").replace("SOVEREIGN", "SOVERIGN"), encoding="utf-8", newline="\n")
+    message = ('A bad Act, s. 2\n\nIn article 15 of the Constitution, clause (6) shall be omitted.\n\n'
+               'Amending-Act: A bad Act\nEnacted: 2020-01-01\nSource: https://example.org\n')
+    git(repo, "-c", "user.name=x", "-c", "user.email=x@invalid", "commit", "-qam", message)
+    assert cli.main(["verify", str(repo)]) == 1
+    out = capsys.readouterr().out
+    assert "no In-Force trailer" in out and "preamble.md: changed, but the text doesn't name it" in out
+    assert "gives a different law: part-iii/article-015.md, preamble.md" in out and "To check: 1." in out
+
+
+def test_the_package_holds_every_module_the_tool_imports():
+    listed = set(tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"])
+    ours = {p.stem: p for d in ("engine", "eval", "model", "ingest") for p in (ROOT / d).glob("*.py")}
+    todo, seen = [ROOT / "amend" / "cli.py"], set()
+    while todo:
+        for node in ast.walk(ast.parse(todo.pop().read_text(encoding="utf-8"))):
+            names = [node.module] if isinstance(node, ast.ImportFrom) else [a.name for a in node.names] if isinstance(node, ast.Import) else []
+            for path in (ours[n] for n in names if n in ours and n not in seen):
+                seen.add(path.stem)
+                todo.append(path)
+    assert {ours[n].relative_to(ROOT).as_posix() for n in seen} == {f for f in listed if f.endswith(".py")}
