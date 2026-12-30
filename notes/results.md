@@ -1181,3 +1181,4 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **Unintended changes:** 8 answers on the development set, from 4; 4 on IndiaAmend-200, from 3.
 - **Speed isn't comparable.** Ten requests ran at once, so the 30 seconds an item measured here includes waiting; the 1.7B's 10 seconds was one at a time. The 4B's cost an item has not been measured, so the 1.7B's $0.0010 must not be quoted for it.
 - **Not a clean test of size.** The 4B had 10,000 synthetic examples, not 47,439, and one pass, not two.
+- **Published 30 Dec** (T29): https://huggingface.co/joserman/sanshodhan-4b, revision 46752ee, by `model/kaggle-release.ipynb`. The three files, downloaded again without a login, are the ones uploaded. The published copy has not been served and scored again.
