@@ -1151,7 +1151,7 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 | Regex baseline | 0% (by construction) | 100% (by construction) | 52% | | | | | about 0 |
 | Sanshodhan, 1.7B | 31% | 87% | 60% (116) | 131 | 151 | 2% | 10.0, on a T4 | about 0.0010 |
 | Claude Haiku 5.5 | 52% | 84% | 69% (133) | 151 | 167 | 1% | 5.0 | 0.0018 |
-| Claude Opus 5.6 | 77% | 99% | 88% (170) | 174 | 182 | 0% | not measured | 0.063 (0.032 in batch) |
+| Claude Opus 5.6 | 77% | 99% | 88% (171) | 175 | 182 | 0% | not measured | 0.063 (0.032 in batch) |
 
 - **Both beat Sanshodhan on the hard half.** Haiku: 21 gained, 1 lost (sign test, p < 0.001). Opus: 43 gained, none lost. On the formulaic half Haiku is level (7 gained, 10 lost, p = 0.63) and Opus is better (13 gained, 1 lost, p = 0.002). One item of the 194 is exact for Sanshodhan alone (Motor Vehicles 2019 s. 31).
 - **Sanshodhan has no clear price advantage over Haiku as it was run.** 10 seconds an item on a T4 is $0.0004 to $0.0019, at rental prices from $0.15 to $0.70 an hour; the table uses Google Cloud's $0.35 (prices looked up 27 Dec, from secondary listings). Haiku is $0.0018 live and half that in batch. Sanshodhan was run one item at a time; serving many at once would cost less, by an amount not measured. Against Opus it is about 60 times cheaper live, 30 in batch.
@@ -1159,3 +1159,25 @@ So 37 of the 56 are about finding words in a text the engine holds, and the engi
 - **The test set isn't the obstacle.** Opus gets 77% of the hard half, so at least that much of it can be solved from the input shown.
 - **In Claude's favour:** Claude drafted many of the labels and read them all, though every system is scored on the law it produces. **Against it:** the API's schemas don't take our patterns for `new` and `label`, so some answers that vLLM's grammar would have prevented count as invalid (at least 5 of Haiku's 27 and 3 of Opus's 12).
 - Claude's outputs have not been used for training.
+- **Corrected 30 Dec:** Opus's totals were written as 170 exact and 174 with the right words; the saved run has 171 and 175. The percentages and the tests were right.
+
+## 2026-12-30: T27: Sanshodhan on Qwen3-4B: 80% on the development set, 100% on the UK set, 69% on IndiaAmend-200. It is the release
+
+**How:** `model/kaggle-4b.ipynb`, under the rule set in M2.md on 27 Dec, before training: the 4B is released if it gets more than 86 of 120 on the development set and at least 98% on the UK set. One training pass over 35,618 examples (less 146 longer than 3,072 tokens) in two sessions, 16.8 hours of training on two T4s. Enum grammar, no retries, one seed. Scored 28 Dec, one run on each set; an earlier try stopped before answering anything. The 1.7B is the lessons adapter with the corrected grammar.
+
+| Set | Items | 1.7B exact | 4B exact | Gained, lost | Sign test | 4B words | 4B valid |
+|---|---|---|---|---|---|---|---|
+| Development (chooses) | 120 | 86 (72%) | **96 (80%)** | +10 -0 | p = 0.002 | 98 | 111 |
+| UK held-out (chooses) | 1,119 | 1,110 (99.2%) | **1,119 (100%)** | +9 -0 | p = 0.004 | 1,119 | 1,119 |
+| IndiaAmend-200 (reported only) | 194 | 116 (60%) | **134 (69%)** | +21 -3 | p < 0.001 | 144 | 160 |
+| hard | 94 | 29 (31%) | 39 (41%) | +13 -3 | p = 0.02 | 48 | 61 |
+| formulaic | 100 | 87 | 95 | +8 -0 | p = 0.008 | 96 | 99 |
+
+- **Both conditions hold, so the 4B is released.**
+- **Is the UK 100% real?** No held-out input or provision is in the training data, with punctuation, spacing and case ignored, and the saved answers score the same when scored again here. 2 of the 1,119 show law that a training example also shows, under a different provision. The set is mostly stock drafting, so it is now too easy to tell models apart.
+- **The development set isn't fully unseen:** 33 of its 120 items show law that some synthetic examples were built on, though not the same amendments. Both models had such examples. On the other 87 the 4B leads 68 to 61 (+7 -0, p = 0.016). IndiaAmend-200 has no such item.
+- **Against Claude on IndiaAmend-200:** level with Haiku 5.5 over all (134 to 133). Behind it on the hard half, 39 to 49 (+6 -16, p = 0.053), and ahead on the formulaic half, 95 to 84 (+13 -2, p = 0.007). Opus 5.6 is far ahead: 171 over all, 72 on the hard half, where the 4B gets nothing that Opus misses (+0 -33).
+- **What still fails on IndiaAmend-200:** 34 answers don't apply, mostly because the quoted words aren't in the law or occur more than once. On the Constitution's 23 items it gets 13 and the 1.7B 14.
+- **Unintended changes:** 8 answers on the development set, from 4; 4 on IndiaAmend-200, from 3.
+- **Speed isn't comparable.** Ten requests ran at once, so the 30 seconds an item measured here includes waiting; the 1.7B's 10 seconds was one at a time. The 4B's cost an item has not been measured, so the 1.7B's $0.0010 must not be quoted for it.
+- **Not a clean test of size.** The 4B had 10,000 synthetic examples, not 47,439, and one pass, not two.
