@@ -80,6 +80,12 @@ Tests: `uv run pytest` and `node --test reader/app.test.mjs`.
 3. Pick the small act for M0 and draft the list of 20 acts. [PLAN.md](PLAN.md) has candidates for both, under M0 and M3.
 4. Ask your mentor for a law-faculty contact. You'll need law students for review, and someone to confirm the reuse terms for Indian legal texts before the public launch.
 
+## Licence
+
+Copyright 2026 Kurian Jose. The code and documents are under the [Apache License 2.0](LICENSE). It doesn't cover the text of the laws and other official material in `history/`, `tests/` and elsewhere, which stays under its sources' own terms.
+
+The model, [Sanshodhan-4B](https://huggingface.co/joserman/sanshodhan-4b), is under Apache 2.0 too.
+
 ## Links
 
 - Concept mockup (private to you): https://claude.ai/artifact/TjPSty3edyvHhbFByaM7LT
