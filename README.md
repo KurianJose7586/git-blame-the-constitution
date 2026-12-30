@@ -13,7 +13,7 @@ Parliament changes laws with patches written in English: "for the words 'thirty 
 | Sanshodhan-4B and `amend` | The model on Hugging Face, plus a pip-installable command-line tool (apply, verify, lint) |
 | Gazette watcher | A scheduled job that opens a pull request when a new amendment appears |
 | Law linter | Reports of references to repealed law (IPC to BNS, CrPC to BNSS, Evidence Act to BSA) and broken cross-references |
-| IndiaAmend-200 and write-up | A hand-checked benchmark, a paper, blog posts and a two-minute video |
+| IndiaAmend-200 and write-up | A benchmark checked by machine and not yet by people, a paper, blog posts and a two-minute video |
 
 Acceptance criteria for each one are in [DELIVERABLES.md](DELIVERABLES.md).
 
@@ -29,15 +29,15 @@ Acceptance criteria for each one are in [DELIVERABLES.md](DELIVERABLES.md).
 
 ## Status
 
-As of 30 Dec 2026:
+As of 31 Dec 2026:
 
 | Milestone | Where it stands |
 |---|---|
 | M0, a proof by hand | Public; the hand checks are left |
 | M1, the engine | Done |
-| M2, the model | [Sanshodhan-4B](https://huggingface.co/joserman/sanshodhan-4b) is published and compared with four other systems; checks of the published copy are left |
+| M2, the model | Done but for its gate, which too few test items can decide: [Sanshodhan-4B](https://huggingface.co/joserman/sanshodhan-4b) is published, tested as published, and compared with five other systems |
 | M3, the Constitution and 20 Acts | Started: the whole Constitution is rebuilt, but not public until permission to reproduce it arrives |
-| M4, live updates, the benchmark and the paper | Not started |
+| M4, live updates, the benchmark and the paper | Started: the watcher ([watcher/watch.py](watcher/watch.py)) looks for new Acts when run by hand, and the benchmark has its [datasheet](eval/INDIAAMEND.md); its items are private until the reuse of the laws' text is cleared |
 
 On IndiaAmend-200, 194 amendments to Indian law it wasn't trained on, the model gives exactly the right law for 69%, and for 41% of the hard half. The rule-based baseline gets 52% and 0%, Qwen3-32B without training gets 52% and 28%, and Claude Opus 5.6 gets 88% and 77%. Every answer still needs checking. The [model card](model/CARD.md) has the details.
 
