@@ -39,7 +39,7 @@ These are hypotheses and targets, not findings. Revise them after M1, once the b
 | E7 | M2 | UK data transfers to Indian amendments | UK only, against UK plus Indian silver, against both plus synthetic | Each addition helps on IndiaAmend-200 |
 | E8 | M2–M3 | The verifier catches mistakes | Recall on corrupted edits (wrong target, wrong words, a missing edit); false alarms on correct ones | Recall of at least 95%, false alarms of 5% or less. **Met in M2 (30 Nov),** on corruptions of correct outputs: 98.8% recall and no false alarm on the 87 checked ones, 99.9% and none on 5,000 synthetic ones (`notes/results.md`). Real model mistakes, from T26 and T27, are the harder test |
 | E9 | M4 | The watcher is fast | Median time from detection to pull request | 15 minutes or less |
-| E10 | M3 | The linter finds real problems | Number of flags, and precision on 200 checked by hand | Precision of at least 90% |
+| E10 | M3 | The linter finds real problems | Number of flags, and precision on 200 checked by hand | Precision of at least 90%. **Not met yet (30 Dec):** 176 of 202 flags right (87%), read by Claude; 90 of 91 for citations of repealed laws, and lower on laws it hasn't seen (`notes/results.md`) |
 
 ## Targets
 

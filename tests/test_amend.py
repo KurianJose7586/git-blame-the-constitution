@@ -129,6 +129,21 @@ def test_lint_flags_only_the_laws_own_broken_references(tmp_path, capsys):
                     "section-002.md:6: - (c) two.: (c) after (a)"]
 
 
+def test_lint_leaves_lists_forms_and_history_alone():
+    """What it got wrong on laws it hadn't seen: a word the PDF split mid-list, illustrations lettered apart, a
+    Schedule's printed forms, and citations of an old law as it was."""
+    from lint import lint
+    law = {"preamble.md": "An Act further to amend the Indian Penal Code.\n",
+           "section-001.md": "# 1. A.\n\nUnder section 153A or secti on 153B or section 295A or section 376 DB of the Factories Act.\n",
+           "section-002.md": "# 2. B.\n\n- (1) One. Illustrations\n  - (a) x;\n  - (d) y.\n",
+           "section-003.md": "# 3. C.\n\nThe Code of Criminal Procedure (Amendment) Act, 1955, and the Indian Penal Code "
+                             "at the commencement of this Act.\n",
+           "part-iii/section-004.md": "# 4. D.\n\nPart II applies.\n",
+           "schedule-1.md": "# SCHEDULE I\n\n" + "- (a) x;\n- (b) y.\n- (a) x;\n- (d) z.\n" * 3}
+    assert lint(law) == []
+    assert [f[0] for f in lint({**law, "part-i/section-005.md": "# 5. E.\n\nText.\n"})] == ["reference"]  # Part II is missed now
+
+
 def test_labels_past_z_and_twenty():
     from verify import breaks
     law = lambda *labels: "\n".join(f"- ({x}) text" for x in labels)

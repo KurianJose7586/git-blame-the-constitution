@@ -34,18 +34,18 @@ HEADER = re.compile(r"^(?:\d+\s+)?THE CONSTITUTION OF INDIA$|^\((?:Part|.*Schedu
 NOTE = re.compile(r"^(\d+)(?:\.\s*|\s+)(?=\S)|^(\uf02a+)\s*|^(\*+)\s+(?=[A-Z])")
 NOTE_NEXT = re.compile(r"^(\d+)(?:\.\s*|\s+(?=[A-Z][a-z]))(?=\S)|^(\uf02a+)\s*|^(\*+)\s+(?=[A-Z])")
 PART = re.compile(r"^PART\s+([IVXL]+[A-Z]?)$")
-SCHEDULE = re.compile(rf"^(?:\d+\s+)?(?:THE\s+)?(?:((?i:{'|'.join(ORDINALS)}))\s+)?SCHEDULE$")  # "16 THE SCHEDULE": an Act's only one
+SCHEDULE = re.compile(rf"^(?:\d+\s+)?(?:THE\s+)?(?:((?i:{'|'.join(ORDINALS)}))\s+)?SCHEDULE(?:\s+([IVXL]+))?$")  # "16 THE SCHEDULE": an Act's only one; "252 SCHEDULE I"
 ENTRY = re.compile(r"^(\d{1,3}[A-Z]*)(?:\.\s|\.?\s*\*)")  # a Schedule's paragraph or entry: "1. Interpretation.—", "18.* * *"
 CONTINUED = re.compile(r"(?m)^\s*\(Foot-?note Continued?\)\W*$", re.I)
 CHAPTER = re.compile(r"^CHAPTER\s+([IVXL]+)\.\s*—\s*(.*)$")
 ACT_CHAPTER = re.compile(r"^CHAPTER\s*([IVXL]+[A-Z]?)$")  # "CHAPTERVII" in WIPO's IT Act
 ENACTING = re.compile(r"^(?:An Act\b|WHEREAS|AND WHEREAS|Now,?\s+THEREFORE|BE it enacted)")
-ARTICLE = re.compile(r"^\[?(\d+)-?([A-Z]*)\.(?:\s|(?=[A-Z][a-z]))")  # "[232. Interpretation.—...]", "41.Provisions", "371-I."
+ARTICLE = re.compile(r"^\[?(\d+)-?([A-Z]*(?:-[A-Z])?)\.(?:\s|(?=“?[A-Z][a-z]))")  # "[232. Interpretation.—...]", "41.Provisions", "371-I.", "378Z-I."
 LABEL = re.compile(r"^\((\d+[A-Z]*|[a-z]{1,6}|[A-Z])\)(?=\s|\*|$|\()")  # "(f)* * *": an omitted clause
 # A provision that opens with two labels, "(2)(a) There shall be" or "(3) (a) Subject to": clause (2) starts with
 # its sub-clause (a). Split after the first label, so each can be cited, as art.239AA(2)(a).
 DOUBLE = re.compile("^((?:[\x02\x04\x05][^\x03]*\x03)*\\(\\w{1,6}\\))\\s*(?=(?:[\x02\x04\x05][^\x03]*\x03)*\\(\\w{1,6}\\)(?:[\x02\x04\x05][^\x03]*\x03)*\\s)")
-HEAD_END = re.compile("\\.((?:[\x02\x04\x05][^\x03]*\x03|\\])*)\\s*(?:—|–+|-(?=\\s))")  # art. 330A ".-", arts. 124B, 124C ".––"
+HEAD_END = re.compile("\\.((?:[\x02\x04\x05][^\x03]*\x03|[\\]”])*)\\s*(?:—|–+|-(?=\\s))")  # art. 330A ".-", arts. 124B, 124C ".––", “Cheque.”—
 DONE = re.compile(r"(?:[—–:;.,*]|[;,]\s*(?:and|or))$")  # "–": WIPO's IT Act, "shall–" / "(a) ..."
 OMISSION = re.compile(r"\s*\*(?:\s*\*){2,}")
 COMMENCED = re.compile(r"\d{1,2}(?:st|nd|rd|th)?\b[^.]{0,25}\d{4},?\s+vide\b")  # "20-5-2009, vide S.O. No. 1242(E)"
@@ -228,9 +228,11 @@ def unstack(stream):
     "swear in the name of God / solemnly affirm". A label printed against its text, "(1)Where", "(a)the", gets its
     space. A heading that lost its full stop, "54. Power of Authority to make regulations—(1)" (the Aadhaar Act as
     gazetted), gets it back."""
-    out = []
+    out, body = [], "(?=(?:[\x02\x04\x05][^\x03]*\x03)*(?:\\(1\\)|[A-Z]))"  # "for presentment—Presentment for payment must"
     for page, line in stream:
-        line = re.sub(r"^(\s*\d+-?[A-Z]*\.\s[^.—]{3,100}[a-z])—(?=\(1\))", r"\1.—", line)
+        if SCHEDULE.match(flat(line)):  # "3. Telecom—Ducts, Cables": a Schedule's entries have no headings
+            body = r"(?=\(1\))"
+        line = re.sub(r"^(\s*\d+-?[A-Z]*\.\s[^.—]{3,100}[a-z])—" + body, r"\1.—", line)
         swear = out and re.search(r"swear\s+in\s+the\s+name\s+of\s+God", out[-1][1])
         if line.strip() == "solemnly affirm" and swear:
             prev = out[-1][1]
@@ -243,7 +245,7 @@ def unstack(stream):
 # --- Units: the Preamble, Parts, Chapters, sub-headings and articles ---------------------------------------
 
 def key(match):
-    return int(match[1]), match[2]  # 239 < 239A < 239AA < 239AB < 239B
+    return int(match[1]), match[2].replace("-", "")  # 239 < 239A < 239AA < 239AB < 239B
 
 
 def segment(stream, act=False):
@@ -268,7 +270,8 @@ def segment(stream, act=False):
             if text == "PREAMBLE" or act and re.match(r"An Act\b", text):  # "An Act to", "An Act further to amend"
                 units.append(["preamble", [] if text == "PREAMBLE" else [line]])
         elif m := SCHEDULE.match(text):
-            units.append(["schedule", ORDINALS.index(m[1].lower()) + 1 if m[1] else 1, line, []])
+            units.append(["schedule", ORDINALS.index(m[1].lower()) + 1 if m[1] else
+                          ROMANS.index((m[2] or "I").lower()) + 1, line, []])
             starts[i] = "part"
         elif units[-1][0] == "schedule":  # a Schedule runs to the next one: no Parts or articles inside
             units[-1][-1].append(line)
@@ -548,7 +551,7 @@ def parse(pages, act=False):
             put(path, words("\n".join(title)), "\n".join(title))  # "THE STATES * * *"
         elif kind == "schedule":
             path = f"schedule-{unit[1]}.md"
-            put(path, f"# {flat(unit[2])}", unit[2])  # as printed: "FIRST SCHEDULE", "THE FIRST SCHEDULE"
+            put(path, "# " + re.sub(r"^\d+\s+", "", flat(unit[2])), unit[2])  # as printed: "FIRST SCHEDULE", "THE FIRST SCHEDULE"
             # misprints that hide an entry: "**-***12. Application of Acts", a dash between two notes' markers, and
             # "3.The Bodoland Territorial Areas District", no space
             unit[3][:] = [re.sub(rf"^((?:{TOKEN.pattern})*\d{{1,3}}\.)(?=[A-Z][a-z])", r"\1 ",
@@ -577,9 +580,9 @@ def parse(pages, act=False):
             head, lines, omitted = article(unit[2])
             heading = words(head)  # "the States of * * * Maharashtra"
             number = ARTICLE.match(heading)
-            label = f"{number[1]}{number[2]}"
+            label = "".join(map(str, key(number)))
             numbers.append(int(number[1]))
-            rest, body_text = heading.split(" ", 1)[1], flat("\n".join(source for _, source in lines))
+            rest, body_text = heading[number.end():].lstrip(), flat("\n".join(source for _, source in lines))
             # "2A. [Sikkim.].—Omitted by ...", "226A. Constitutional validity ...].—Omitted by ..." in one line, or
             # "3. [Penalty.] Rep. by Act 1 of 2000."
             if heading.startswith("[") or GONE.match(body_text or rest) and (rest.startswith("[") or len(lines) <= 1):
@@ -588,7 +591,7 @@ def parse(pages, act=False):
                 continue
             report["articles"] += 1
             folder = f"{chapter or part}/" if chapter or part else ""  # s.1 of an Act can come before any Part
-            path = f"{folder}{'section' if act else 'article'}-{int(number[1]):03d}{number[2].lower()}.md"
+            path = f"{folder}{'section' if act else 'article'}-{int(number[1]):03d}{key(number)[1].lower()}.md"
             put(path, f"# {heading}", head)
             files[path].append("")
             for n, (text, source) in enumerate(lines):  # an omitted clause goes in the trail where it was

@@ -25,6 +25,8 @@ STEP = re.compile(rf"\b(?:(?P<unit>section|article)s?\s+(?P<numbers>{NUMBER}(?:{
                   rf"|(?P<kind>sub-section|sub-clause|clause)s?\s+(?P<labels>{LETTERED}(?:{JOIN}{LETTERED})*))", re.I)
 OF = re.compile(r"\s*,?\s+(?:of|to|in)\s+(?:the\s+)?(?:said\s+)?")
 AND = re.compile(r"\s*,?\s*(?:(?:and|or|to|read\s+with)\s+)?(?:for\s+the\s+purposes?\s+)?(?:(?:of|in|under|with|by)\s+)?(?:the\s+)?")
+# what may lie between two references of one list: a PDF's text layer splits words, "section 153A or secti on 153B or"
+LISTED = re.compile(r"(?:[\s,\[\]]|or|and|s ?e ?c ?t ?i ?o ?n ?s?|\d+ ?[A-Z]{0,2}\b|\b[A-Z]{1,2}\b|\( ?\w{1,4} ?\)|sub ?-)*")
 ELSEWHERE = re.compile(r"(?:\s*\([^)]*\)(?:,\s*[\dA-Z, ]+(?:and\s+\d+[A-Z]*)?)?)?[\s,)]*(?:thereof|ibid|(?:of|to|in|under)\s+(?:the|that|those|such|said|an?|any|[A-Z]))\b(?!\s+(?:said\s+)?"
                        r"(?:sections?|articles?|sub-sections?|clauses?)\b)|\s+of\s+(?:sub-)?(?:regulation|rule|paragraph|order)s?\b|\s+of\s+ss?\.\s"
                        r"|\s+as\s+(?:amended|originally|it\s+stood)\b")
@@ -93,8 +95,10 @@ def references(files):
             found = sorted([*chains(line), *((m.start(), m.end(), "place", m) for m in PLACE.finditer(line))], key=lambda f: f[0])
             elsewhere = [False] * len(found)
             for i in reversed(range(len(found))):  # "section 3 or section 4 of that Act": both are that Act's
-                joined = i + 1 < len(found) and AND.fullmatch(line[found[i][1]:found[i + 1][0]])
-                elsewhere[i] = bool(ELSEWHERE.match(line, found[i][1])) or bool(joined and elsewhere[i + 1])
+                end, between = found[i][1], line[found[i][1]:found[i + 1][0]] if i + 1 < len(found) else None
+                joined = between is not None and (AND.fullmatch(between) or LISTED.fullmatch(between))
+                elsewhere[i] = bool(ELSEWHERE.match(line, end) or ELSEWHERE.match(line, LISTED.match(line, end).end())
+                                    or joined and elsewhere[i + 1])
             named = {own.get(short + w[0]) for _, _, u, ways in found if u == unit for w in ways} - {None}
             for (start, end, u, ways), other in zip(found, elsewhere):
                 if other or u not in (unit, None, "place") or ANOTHER.search(line, 0, start) or GONE.search(line, 0, start):
@@ -118,22 +122,27 @@ def references(files):
 
 
 def placed(m, own, folders, path):
-    """Whether a Schedule, Chapter or Part is there, or can't be missed: a law parsed without any has lost them all."""
+    """Whether a Schedule, Chapter or Part is there, or can't be missed: a law parsed without any, or without its first, has lost some."""
     if m["folder"]:
         kind = m["folder"].lower()
-        return (f"{kind}-{m['number'].lower()}" in folders or not any(f.startswith(kind) for f in folders)
+        return (f"{kind}-{m['number'].lower()}" in folders or f"{kind}-i" not in folders
                 or (file_id(path) or "").startswith("sch."))
     n = ORDINALS.index(m["nth"].lower()) + 1 if m["nth"] else number(m["roman"])
     return f"sch.{n}" in own or not any(i.startswith("sch.") for i in own)
 
 
+PAST = re.compile(r",? ?(?:\d{4} )?(?:\(Amendment\)|at the commencement of this)")  # the law as it was: nothing to update
+
+
 def repealed(files):
     for path, text in files.items():
-        if INSTRUCTION.search(text):
+        if INSTRUCTION.search(text) or path == "preamble.md":  # "An Act further to amend the Indian Penal Code": history
             continue
         for n, line in enumerate(text.split("\n"), 1):
             law, found = None, sorted([*chains(line), *((m.start(), m.end(), "place", m) for m in PLACE.finditer(line))], key=lambda f: f[0])
             for m in OLD.finditer(line):
+                if PAST.match(line, m.end()):
+                    continue
                 law = law if m["said"] else m.lastgroup  # "the said Code": the one the line has named
                 at, link, said = m.start(), re.compile(r"(?:\s*\([^)]*\))?[\s,]*of\s+(?:the\s+)?"), []
                 for start, end, u, ways in reversed([f for f in found if f[1] <= m.start()]):
@@ -165,15 +174,20 @@ def numbering(files):
     for path, text in files.items():
         if INSTRUCTION.search(text):  # it quotes other laws' numbers
             continue
-        lines = text.split("\n")
+        lines, found = text.split("\n"), []
+        examples = next((n for n, line in enumerate(lines) if "Illustration" in line), len(lines))  # lettered apart, from (a)
         for labels, roman in lists(text):
             for (a, _), (b, at) in zip(labels, labels[1:]):
-                if not a or not b:
+                if not a or not b or at >= examples:
                     continue
                 if slip(a, b, roman):
-                    yield "order", path, at + 1, lines[at].strip()[:60], f"({b}) after ({a})"
+                    found.append(("order", path, at + 1, lines[at].strip()[:60], f"({b}) after ({a})"))
                 elif key(b, roman)[0] - key(a, roman)[0] > 1:
-                    yield "gap", path, at + 1, lines[at].strip()[:60], f"({b}) after ({a})"
+                    found.append(("gap", path, at + 1, lines[at].strip()[:60], f"({b}) after ({a})"))
+        # ponytail: a Schedule out of order three times is printed forms and tables, which start again at every heading
+        # (the Companies Act's balance sheet); a real gap among them goes unseen until tables are parsed as tables
+        if not (file_id(path) or "").startswith("sch.") or sum(f[0] == "order" for f in found) < 3:
+            yield from found
 
 
 def lint(files):

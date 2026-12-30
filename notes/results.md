@@ -1332,3 +1332,25 @@ The 14:
 - **Not checked by a second source:** the entries NCRB lacks, nearly all long-repealed IPC sections and Chapter headings.
 - **The linter on the same 13 laws:** the same 95 citations, each with the same new sections as before, apart from sub-sections named or left out (POCSO ss. 32 and 42).
 - **The public report** (DELIVERABLES.md 6) no longer needs NCRB's permission for its section pairs.
+
+## 2026-12-30 (night): the linter's flags checked, for the public report (E10)
+
+**How:** every flag on the 13 laws was read against the source text (Claude, not a person). "Right" means what the flag says is true of the law itself, not only of our copy of it. The report is drafted in `out/lint-report.md`, which isn't committed or published.
+
+| Kind | Flags | Right |
+|---|---|---|
+| Citation of a repealed criminal law | 91 | 90 |
+| Reference that leads nowhere | 18 | 15 |
+| Missing number or label | 86 | 71 |
+| Label out of order | 7 | 0 |
+| **All** | **202** | **176 (87%)** |
+
+- **E10 asks for 90%, so it isn't met.** Citations of the repealed laws, the main list, are at 99%. Nearly all the rest that is wrong is our parse losing or misplacing a provision, so those flags are about our copy.
+- **Even 87% flatters it.** The rules were tuned on these laws, tonight included: checking the flags showed faults that were then fixed.
+- **On three laws it had never seen** (the IPC, CrPC and Evidence Act, WIPO Lex's copies), 127 of 236 flags were right (54%): 125 of 137 citations of the repealed laws, but 1 of 80 broken references. These texts are hard ones, with words split by the PDF and long lists of the Penal Code's sections. After the fixes below it is 127 of 168 (76%), no longer an unseen score.
+- **Fixed in the linter:** a list of sections broken by a split word ("secti on 153B") stays one list; illustrations and Schedules of printed forms aren't checked for numbering; an amending Act's name or long title isn't a citation; a missing Part isn't flagged when the parse has lost Part I.
+- **Fixed in the parser,** 15 provisions it had lost: seven Schedules of the Companies Act ("252 SCHEDULE I") and its ss. 378ZI and 378ZO; Negotiable Instruments Act ss. 4, 13, 65, 66 and 133; Biological Diversity Act s. 18. The Constitution's parse and the other laws' come out as before, file by file.
+- **Two folders were stale:** the Aadhaar and Arbitration Acts had been linted from parses older than the parser's fixes of early December. Fresh parses removed ten false flags.
+- **Known and left:** page 8 of the Negotiable Instruments Act, where the footnotes don't pair, so s. 5's text sits under s. 6; Aadhaar s. 29(3); IT Act Second Schedule's two-column table; Arbitration s. 31A.
+
+**The Insolvency and Bankruptcy Code (Amendment) Act, 2026 leaves references behind.** It omits ss. 74 and 76 (its ss. 49 and 50) without amending s. 54P(1)(f) and (g) or s. 77A's Explanation, which cite them. It also gives s. 220 a sub-section (7) on appeals, though s. 240(2)(zzzb) already cites s. 220(7) for restitution. Checked in the Act's text; not checked for which of its sections are in force.

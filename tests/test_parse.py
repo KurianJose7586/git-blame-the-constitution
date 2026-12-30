@@ -373,6 +373,19 @@ def test_act_mode_edges():
         "preamble.md", "section-001.md", "section-003.md", "section-005.md"]
 
 
+def test_act_mode_headings_the_linter_found_lost():
+    """A quoted heading, one with no full stop, "378Z-I.", and Schedules numbered "SCHEDULE I" after a page number."""
+    files = constitution.parse([
+        "An Act to amend the law of examples.\nBE it enacted by Parliament as follows:—\n1. Short title.—This Act may be called it.\n"
+        "2. “Promissory note.”—A “promissory note” is an instrument.\n3.“Cheque”.—A “cheque” is a bill.\n"
+        "4. Hours for presentment—Presentment for payment must be made in hours.\n5. Functions of the Board—(1) The Board shall act.\n"
+        "5Z-I. General reserves.—Every company shall keep one.",
+        "12 SCHEDULE I\n1. Telecom—Ducts, Cables and fibre.\n13 SCHEDULE IV\n1. One."], act=True)[0]
+    assert sorted(files) == ["preamble.md", "schedule-1.md", "schedule-4.md", *(f"section-00{n}.md" for n in ("1", "2", "3", "4", "5", "5zi"))]
+    assert files["section-004.md"].startswith("# 4. Hours for presentment.\n\nPresentment for payment")
+    assert files["schedule-1.md"].startswith("# SCHEDULE I\n") and "Telecom—Ducts" in files["schedule-1.md"]
+
+
 def test_act_mode_t21s_base_defects():
     """What India Code's and the Gazette's prints did to T21's bases: a running head on every page; a bracket opened
     mid-sentence and never closed, with a stray "]" later; a heading that lost its full stop; a star note glued to a
