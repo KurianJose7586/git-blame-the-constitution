@@ -1,6 +1,6 @@
 # Permission requests (T10)
 
-Requests 1 and 2 went out from your own address on 21 Nov 2026, and request 3 on 22 Nov, worded as below apart from small edits. Record replies in `decisions.md`.
+Requests 1 and 2 went out from your own address on 21 Nov 2026, and request 3 on 22 Nov, worded as below apart from small edits. Requests 1 and 2 went out a second time on 30 Dec 2026. Record replies in `decisions.md`.
 
 ---
 
@@ -85,9 +85,9 @@ The Constitution text comes from legislative.gov.in, whose Copyright Policy asks
 
 ---
 
-## Follow-ups, sent 30 Dec 2026
+## Follow-ups, not sent
 
-Both went out from your own address on 30 Dec 2026, worded as below apart from any edits of yours. Record replies in `decisions.md`.
+On 30 Dec 2026 requests 1 and 2 went out again as they stand above, to India Code's support desk and DoPT, instead of these. They serve as the reminder. Request 1 therefore asked about API Setu (its point 2) once more; it is still not needed. Send these only if there is no reply by 20 January 2027, and mention the 30 December copy then. Record replies in `decisions.md`.
 
 ### 1. Legislative Department, and its Web Information Manager
 
