@@ -60,7 +60,7 @@ def provisions(text, skipped=None):
 
 
 def load(folder):
-    return {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8") for p in Path(folder).rglob("*.md")}
+    return {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8") for p in sorted(Path(folder).rglob("*.md"))}  # the disk's order differs on Linux
 
 
 def in_order(files):
