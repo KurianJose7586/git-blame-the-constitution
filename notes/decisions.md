@@ -263,3 +263,12 @@ The hard half was still 50 short. India Code holds three principal Acts both as 
 
 - **Not permission yet.** On 25 Nov the Web Information Manager of legislative.gov.in passed the request to the India Code Section "for necessary action". No answer from that section so far, so nothing parsed from the Constitution PDF is published.
 - **India Code's support address rejects mail** (delivery failure, 24 Nov), so the request reached the Department only through the forward of 22 Nov. The follow-up went to both officers in that thread on 30 Dec (`permission-requests.md`).
+
+## 2026-12-31: The Gazette watcher
+
+- **It reads PRS Legislative Research's list of Acts,** one request a day and one per new Act. Its robots.txt allows the page and asks for 10 seconds between requests; its footer gives CC BY 4.0 (and also "All Rights Reserved"). PRS publishes no terms page that could be found. India Code and the e-Gazette stay out until permission; sansad.in and pib.gov.in refuse automated requests, so they were left alone.
+- **A proposal is a pull request that adds `proposals/ACT/LAW/`** (edits, diff, report). It doesn't change `history/`: a person writes the entry there after checking it. Merging can't publish a wrong law by itself.
+- **It covers the laws in `history/`,** two today, and uses the rules only. The model stays out of the daily job: the 4B needs a GPU, or a 4-bit build nobody has scored.
+- **An Act that amends one of our laws in passing** is found by the law's name in an amending sentence, as the Data Protection Act's s. 44(3) was. A table of amendments, as in the Jammu and Kashmir Reorganisation Act's Fifth Schedule, isn't read, but the run fails and says the Act names the law.
+- **The alert is a failed run,** which GitHub mails out. The Acts already read are kept in the Actions cache; if that is ever lost, the next run takes the whole list as read, so an Act new that day would be missed.
+- **It starts by hand for now.** The daily schedule is two lines to add in `watch.yml`, and opening pull requests needs a repository setting.

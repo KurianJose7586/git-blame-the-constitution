@@ -1,0 +1,65 @@
+# Look for new Acts, and open a pull request with the drafted change to each law we publish (watcher/watch.py).
+# By hand for now. To run it daily, add under `on:`
+#   schedule:
+#     - cron: "17 3 * * *"
+# Pull requests need Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+# A failed run is the alert: GitHub mails it to the person who started the run, or last edited the schedule.
+name: Watch
+
+on:
+  workflow_dispatch:
+    inputs:
+      pdf:
+        description: "By hand: an Act's PDF in the repository, e.g. inbox/act.pdf (push it on a branch, and run this on that branch)"
+      title:
+        description: "The Act's title, e.g. The Right to Information (Amendment) Act, 2027"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PDF: ${{ inputs.pdf }}
+      TITLE: ${{ inputs.title }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: seen.txt
+          key: seen-${{ github.run_id }}
+          restore-keys: seen-
+      - id: watch
+        run: |
+          if [ -n "$PDF" ]; then uv run --locked watcher/watch.py seen.txt out/watch "$PDF" "$TITLE"
+          else uv run --locked watcher/watch.py seen.txt out/watch; fi
+      - name: Open a pull request for each proposal
+        if: always()
+        run: |
+          [ -d out/watch ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cd out/watch
+          for proposal in */*; do
+            branch="watch/$proposal"
+            [ -z "$(git ls-remote --heads origin "$branch")" ] || continue
+            git switch -q -c "$branch" "$GITHUB_SHA"
+            mkdir -p "$GITHUB_WORKSPACE/proposals/$proposal"
+            cp "$proposal"/* "$GITHUB_WORKSPACE/proposals/$proposal/"
+            git add "$GITHUB_WORKSPACE/proposals/$proposal"
+            git commit -qm "Proposal: $proposal"
+            git push -q origin "$branch"
+            gh pr create --base main --head "$branch" --title "Proposal: $proposal" --body-file "$proposal/report.md"
+          done
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: always() && hashFiles('seen.txt') != ''
+        with:
+          path: seen.txt
+          key: seen-${{ github.run_id }}
