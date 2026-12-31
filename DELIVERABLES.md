@@ -55,8 +55,8 @@ Each deliverable has a definition of done. A deliverable isn't finished until ev
 
 **Milestone:** M3.
 
-- [ ] A public report of references to repealed IPC, CrPC and Evidence Act sections, each with the matching BNS, BNSS or BSA section. *Drafted for 12 Acts, not published.*
-- [ ] Lists of dangling cross-references and numbering gaps. *In the same draft.*
+- [x] A public report of references to repealed IPC, CrPC and Evidence Act sections, each with the matching BNS, BNSS or BSA section. *[Published for 9 Acts](posts/old-citations-in-9-acts.md), 31 Dec; read by Claude, not a person.*
+- [x] Lists of dangling cross-references and numbering gaps. *In the same report.*
 - [ ] Precision of at least 90% on a hand-checked sample of 200 flags. *Not met: 176 of 202 (87%), read by Claude.*
 
 ## 7. IndiaAmend-200
@@ -73,7 +73,7 @@ Each deliverable has a definition of done. A deliverable isn't finished until ev
 
 - [ ] Blog post 1: "The Constitution is on GitHub, with blame".
 - [ ] Paper: the system, IndiaAmend-200, the small-against-large comparison, ablations and error analysis.
-- [ ] Blog post 2: how the model and verifier work, and what the linter found.
+- [x] Blog post 2: how the model and verifier work, and what the linter found. *[Published](posts/teaching-a-small-model-to-patch-the-law.md), 31 Dec.*
 - [ ] A two-minute demo video following this script:
 
 | Time | Shot |

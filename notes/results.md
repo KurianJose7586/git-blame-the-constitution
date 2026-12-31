@@ -1335,7 +1335,7 @@ The 14:
 
 ## 2026-12-30 (night): the linter's flags checked, for the public report (E10)
 
-**How:** every flag on the 13 laws was read against the source text (Claude, not a person). "Right" means what the flag says is true of the law itself, not only of our copy of it. The report is drafted in `out/drafts/lint-report.md`, which isn't committed or published.
+**How:** every flag on the 13 laws was read against the source text (Claude, not a person). "Right" means what the flag says is true of the law itself, not only of our copy of it. The report on 9 of them is `posts/old-citations-in-9-acts.md`, published 31 Dec.
 
 | Kind | Flags | Right |
 |---|---|---|
