@@ -2,6 +2,8 @@
 // in the URL hash, so every view is a permanent link: #/<law>/<file>@<date> to read, @<from>..<to> to compare,
 // ?view=blame for the latest text with every change opened, and ?published to go by the date a change was passed.
 
+import { check } from "./quote.js";
+
 export function versionAt(law, file, date, mode = "in_force") {
   let hit = null;
   for (const v of file.versions) {
@@ -253,20 +255,94 @@ function wire(app, law) { // tapping a passage, its year or its link shows who w
 
 // ---------------------------------------------------------------- pages
 
+// "Is this still the law?" What a pasted quote's best fit (quote.js) means, in the site's words.
+const longDate = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const named = (f) => shortName(f).replace(/^Preamble$/, "the Preamble");
+const where = (r) => `${named(r.file)} of ${r.law.law === "constitution" ? "the Constitution" : `the ${r.law.title.replace(/^The /, "")}`}`;
+const placeLink = (r, text, extra = {}) => `<a href="${esc(route({ law: r.law.law, file: id(r.file), ...extra }))}">${text}</a>`;
+const covers = (laws) => and(laws.map((law) => { // a law with only a few provisions here says which
+  const fs = law.files.filter((f) => !f.path.endsWith("/README.md"));
+  return fs.length < 5 ? `${and(fs.map(named))} of ${law.law === "constitution" ? "the Constitution" : `the ${law.title.replace(/^The /, "")}`}` : `the ${law.title.replace(/^The /, "")}`;
+}));
+const asQuoted = (r) => `${r.before.length ? `<del>${esc(r.before.map((t) => t.raw).join("").trimEnd())}</del> ` : ""}${r.ops.map((o) => (!o.t ? `<del>${esc(o.q.raw.trimEnd())}</del> ` : !o.q ? `<ins>${esc(o.t.raw.trimEnd())}</ins> ` : esc(o.t.raw))).join("")}${r.after.length ? ` <del>${esc(r.after.map((t) => t.raw).join("").trimEnd())}</del>` : ""}`;
+
+function verdict(r, laws) {
+  const box = (y, amd, body) => `<div class="seg${amd ? " amd" : ""}"><div class="yr"><span>${y}</span></div><div class="ans">${body}</div></div>`;
+  if (r.kind === "short") return box("?", false, `<h2>Paste a few more words.</h2><p>It takes at least ${r.min} words to find the right line.</p>`);
+  if (r.kind === "long") return box("?", false, `<h2>That's a lot of law.</h2><p>Paste up to ${r.max} words at a time, about one section.</p>`);
+  if (r.kind === "none") return box("?", false, `<h2>Not found here.</h2><p>That doesn't mean it isn't the law. This site only has ${esc(covers(laws))} so far.</p>`);
+  const { law, file } = r, vs = file.versions, ls = lines(vs[r.k].text), mine = [...r.lines].sort((a, b) => a - b).map((n) => ls[n]);
+  const also = r.also.length ? `<p class="muted">The same words ${r.also.length > 1 ? "are also in" : r.also[0].kind === "now" ? "are also in" : "were also in"} ${and(r.also.map((a) => placeLink(a, esc(where(a))) + (a.kind === "old" ? " until it changed" : "")))}.</p>` : "";
+  const differ = `${plural(r.off, "word")} ${r.off === 1 ? "differs" : "differ"}`;
+  const check = `<div class="pane is"><h3>Your text, corrected</h3><p class="quote">${asQuoted(r)}</p></div><p class="muted">Struck-out words are yours but not the law's. Underlined words are missing from yours.</p>`;
+  if (r.kind === "old") {
+    const c = law.commits[vs[r.next].commit], d = when(c), now = lines(vs[r.today].text);
+    const hs = hunks(ls, now).filter((h) => h.gone?.some((l) => mine.includes(l)));
+    const later = r.next === r.today ? "" : `<p>It has changed again since, most recently on ${longDate(when(law.commits[vs[r.today].commit]))}. What you see below is today's text.</p>`;
+    return box(year(c), true, `<h2>No. This changed on ${longDate(d)}.</h2>
+      <p>It was in ${placeLink(r, esc(where(r)), { view: "blame" })}, changed by ${esc(theAct(c))}. ${passedTook(c)}</p>${later}
+      ${hs.map((h) => (h.words ? `<div class="pane is"><h3>What changed</h3><div class="law">${marked(h)}</div></div>`
+        : `<div class="cols"><div class="pane was"><h3>Until ${fmt(shift(d, -1))}</h3><div class="law">${paras(h.gone)}</div></div>
+        <div class="pane is"><h3>The law now</h3><div class="law">${h.come.length ? paras(h.come) : `<p class="flat">Removed. Nothing replaced it.</p>`}</div></div></div>`)).join("")}
+      ${r.off ? `<p class="muted">Your copy isn't exact either: ${differ} from the earlier text.</p>` : ""}${also}
+      <p class="acts"><a class="act" href="${esc(compareLink(law, file, c))}">See the whole ${esc(naming(file).kind || "text")} before and after</a> <a class="act" href="${esc(c.source)}">Source</a></p>`);
+  }
+  if (r.kind === "pending") {
+    const c = law.commits[vs[r.k].commit];
+    return box("–", false, `<h2>Not yet. This is passed, but not in effect.</h2><p>It's in ${placeLink(r, esc(where(r)), { date: c.enacted, mode: "enacted" })}, by ${esc(theAct(c))}. ${passedTook(c)}</p>${r.off ? check : ""}${also}`);
+  }
+  const who = authors(file, r.k), by = [...new Set([...r.lines].map((n) => who[n]))].sort((a, b) => a - b).at(-1), c = law.commits[by], amd = !isOriginal(law, by);
+  return box(year(c), amd, `<h2>${r.off ? `Almost. ${differ[0].toUpperCase()}${differ.slice(1)} from today's law.` : "Yes. These words are in the law today."}</h2>
+    <p>${r.off ? "The closest match is in" : "They're in"} ${placeLink(r, esc(where(r)), amd ? { view: "blame" } : {})}. ${amd ? "" : `${c.in_force ? `In effect since ${fmt(c.in_force)}` : "Part of the original text"}, and not changed since.`}</p>
+    ${amd ? `<p><b>Be careful with older copies.</b> The passage was last changed on ${longDate(when(c))} by ${esc(theAct(c))}, so the words around yours may differ.</p>` : ""}
+    ${r.off ? check : ""}${also}
+    <p class="acts">${placeLink(r, `Read ${esc(shortName(file))}`, {}).replace("<a ", '<a class="act" ')} <a class="act" href="${esc(c.source)}">Source</a></p>`);
+}
+
+// Real old wording to try, taken from the data itself.
+const TRY = [["constitution", "preamble", /./, "The Preamble of 1950"], ["rti-act", "chapter-ii/section-008", /personal information/, "Section 8 from an old RTI guide"], ["rti-act", "chapter-iii/section-013", /Chief Information Commissioner shall hold office/, "How long the RTI chief serves"]];
+function wireCheck(laws) {
+  const box = $("#q"), out = $("#ans");
+  const run = (scroll) => {
+    out.innerHTML = box.value.trim() ? verdict(check(box.value, laws, TODAY), laws) : "";
+    if (scroll && out.innerHTML) out.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+  };
+  $("#ask").onsubmit = (e) => { e.preventDefault(); run(true); };
+  box.onpaste = () => setTimeout(() => run(true)); // after the pasted text is in the box
+  box.oninput = () => { if (!box.value.trim()) run(); };
+  $("#try").innerHTML = TRY.flatMap(([l, f, has, label]) => {
+    const v = laws.find((x) => x.law === l)?.files.find((x) => id(x) === f)?.versions[0];
+    const line = lines(v?.text).filter((x) => !x.startsWith("# ") && has.test(x)).map((x) => `${parse(x).label} ${plain(x)}`.trim());
+    return line.length ? [[l === "constitution" ? line.join("\n") : line[0], label]] : [];
+  }).map(([t, label]) => `<button type="button" class="act" data-t="${esc(t)}">${esc(label)}</button>`).join("");
+  $("#try").onclick = (e) => { const t = e.target.dataset?.t; if (t) { box.value = t; run(true); } };
+}
+
 async function home(app) {
   const r = await fetch("data/laws.json");
   if (!r.ok) throw new Error("No laws exported yet. Run publish/export.py.");
   const laws = await r.json();
-  app.innerHTML = `<div class="w hd"><h1>Read Indian law as it stood on any day</h1>
-      <p class="lede">Laws get rewritten a few words at a time. Here you can see who changed each line, when it took effect, and what it said before.</p></div>
-    <nav class="w spine laws" aria-label="Laws">${laws.map((l) => `<div class="seg"><div class="yr"><span>${l.law === "constitution" ? "1950" : esc(l.title.match(/\d{4}$/)?.[0] ?? "")}</span></div><a href="#/${esc(l.law)}">${esc(l.title)}</a></div>`).join("")}</nav>
+  app.innerHTML = `<div class="w hd"><h1>Is this still the law?</h1>
+      <p class="lede">Laws get rewritten a few words at a time, and old copies stay around. Paste a line to see if it still says that.</p></div>
+    <form class="band" id="ask"><div class="w quotebox"><label for="q">A line from the law</label>
+      <textarea id="q" rows="4" maxlength="20000" placeholder="From a PDF, a textbook, a notice…"></textarea>
+      <button class="go">Check it</button><p class="state">Your text stays on this device.</p></div></form>
+    <div class="w tryit"><span>Or try an old one:</span><span id="try"></span></div>
+    <div class="w spine" id="ans" aria-live="polite"></div>
+    <section class="w sec"><h2>Or read the law as it stood on any day</h2><p class="lede" style="margin-top:0">See who changed each line, when it took effect, and what it said before.</p></section>
+    <nav class="w spine laws" aria-label="Laws">${laws.map((l) => `<div class="seg"><div class="yr"><span>${l.law === "constitution" ? "1950" : esc(l.title.match(/\d{4}$/)?.[0] ?? "")}</span></div><a href="#/${esc(l.law)}">${esc(l.title)}</a><small id="has-${esc(l.law)}"></small></div>`).join("")}</nav>
     <div id="eg"></div>
     <section class="w sec"><h2>Every change has two dates</h2><div class="pair">
       <p><b>Passed</b> is the day the President signed the amending Act, or the government issued the notification.</p>
       <p><b>Took effect</b> is the day the new words began to apply. That can be years later, or an earlier day if the change was backdated.</p></div></section>`;
+  const all = await Promise.all(laws.map((l) => load(l.law))); // ponytail: every law up front (120 KB); load on demand if it grows
+  if (!$("#ask")) return; // the reader has moved on
+  wireCheck(all);
+  for (const law of all) { const n = law.files.filter((f) => !f.path.endsWith("/README.md")); if (n.length < 5) $(`#has-${law.law}`).textContent = `Only ${and(n.map(named))} so far`; }
   // One real change, drawn by the same code as the section pages.
-  if (!laws.some((l) => l.law === "rti-act")) return;
-  const law = await load("rti-act"), file = law.files.find((f) => id(f) === "chapter-ii/section-008");
+  const law = all.find((l) => l.law === "rti-act");
+  if (!law) return;
+  const file = law.files.find((f) => id(f) === "chapter-ii/section-008");
   const segs = file ? segments(law, file, file.versions.length - 1) : [], n = segs.findIndex((s) => !isOriginal(law, s.c));
   if (n < 0 || !$("#eg")) return;
   $("#eg").innerHTML = `<section class="w sec"><h2>How to read a page</h2><p class="lede" style="margin-top:0">The column shows the year each passage was written. Bright yellow means it changed after the law was first passed. This one is from section 8 of the Right to Information Act, which lists what the government may refuse to tell you. Clauses (a) to (i) are left out here.</p></section>

@@ -43,7 +43,7 @@ On IndiaAmend-200, 194 amendments to Indian law it wasn't trained on, the model 
 
 **M0.** Its public part is done (KICKOFF.md tasks T1–T9): the Constitution's Preamble and Article 15, and the whole Right to Information Act, 2005 (14 commits, including seven Second Schedule notifications up to CERT-In in 2023), build into git repositories whose blame matches the official footnotes. They're public, and reader v0 reads, blames and diffs them on any date. Left for the M0 gate: the hand checks in [notes/m0-gate.md](notes/m0-gate.md).
 
-- Reader: https://kurianjose7586.github.io/git-blame-the-constitution/
+- Reader: https://kurianjose7586.github.io/git-blame-the-constitution/ (paste a line from a law on the first page to see whether it is still the law; [reader/quote.js](reader/quote.js) checks it in your browser)
 - [india-law/constitution](https://github.com/india-law/constitution) ([blame on Article 15](https://github.com/india-law/constitution/blame/main/part-iii/article-015.md))
 - [india-law/rti-act](https://github.com/india-law/rti-act)
 
@@ -95,7 +95,7 @@ amend lint rti-act
 
 `apply` writes the amended law, the edit operations and a report to a new folder. A provision goes in whole or not at all, and the report lists what a person must do or check. `--model` asks Sanshodhan for what the rules can't do, from a server you run ([model card](model/CARD.md)). `lint` lists references to provisions the law doesn't have or to the repealed criminal laws, and gaps in its numbering. A scanned PDF needs Tesseract. In this repository, run it as `uv run python -m amend.cli`.
 
-Tests: `uv run pytest` and `node --test reader/app.test.mjs`.
+Tests: `uv run pytest` and `node --test reader/app.test.mjs reader/quote.test.mjs`.
 
 ## First week
 

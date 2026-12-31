@@ -73,6 +73,8 @@ Contrast ratios are for text on the surface it sits on. Every pairing in use is 
 | **Comparison row** | One per difference: the year it changed, what happened, then marked words or two panels. Unchanged parts fold to one line. |
 | **Plain action** | Underlined text with a 44px target. There are no filled buttons, because no action matters more than reading. |
 
+**The quote box.** The first page opens with it, in the dark band. The answer is one cell of the spine: marigold with the year if the words changed, pale if they never did, “?” if they weren't found. Its heading starts with the verdict: Yes, No, Almost or Not found. “Not found” always says which laws the site has. On a phone, today's law comes before the old text.
+
 ## How a comparison is drawn
 
 1. Match the two versions line by line.

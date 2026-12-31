@@ -104,6 +104,19 @@ del{color:var(--ink-2);text-decoration-thickness:1px}
 .sec{padding-top:56px}.sec>h2{margin-bottom:16px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:32px;max-width:60rem}
 
+/* Is this still the law? */
+.band .quotebox{grid-template-columns:minmax(0,44rem);gap:10px;justify-items:start;padding-block:20px}
+.quotebox label{font-weight:600}
+.quotebox textarea{width:100%;padding:12px 14px;border:1px solid #8b8d7c;border-radius:4px;background:var(--field);color:var(--on-band);font:1.125rem/1.5 var(--law);resize:vertical}
+.quotebox textarea::placeholder{color:var(--on-band-2)}
+.go{min-height:48px;padding:0 24px;border:0;border-radius:4px;background:var(--on-band);color:var(--band);font-weight:650;font-size:1.125rem}.go:hover{text-decoration:underline;text-underline-offset:4px}
+.tryit{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;padding-block:8px 20px;color:var(--ink-2)}#try{display:flex;flex-wrap:wrap;gap:0 20px;color:var(--ink)}
+#ans{scroll-margin-block:16px}
+.ans{grid-column:2/-1;max-width:56rem;padding-block:16px 20px;animation:in .18s cubic-bezier(.22,1,.36,1)}
+.ans h2{font-size:clamp(1.75rem,4.4vw,2.75rem);line-height:1.02;font-stretch:80%;text-wrap:balance;margin-bottom:10px}
+.ans>p{margin-top:8px;max-width:41rem}.ans>.cols,.ans>.pane{margin-top:16px}.ans>.pane+.pane{margin-top:4px}.quote{font:1.09375rem/1.62 var(--law);padding-bottom:8px}
+.laws small{grid-column:2/-1;margin-top:-10px;padding-bottom:14px;font-size:1rem;color:var(--ink-2)}.laws small:empty{display:none}
+
 /* Comparing two dates */
 .cmp{grid-column:2/-1;padding-block:16px 20px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:10px}.cols.one{grid-template-columns:minmax(0,41rem)}
@@ -113,7 +126,7 @@ details.same{grid-column:2/-1;max-width:41rem;padding-block:6px}
 
 footer{margin-top:72px;border-top:1px solid var(--rule);padding-block:24px 48px;font-size:.9375rem;color:var(--ink-2)}footer p{max-width:44em}
 .more,.orig{animation:in .18s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(-6px)}}
-@media (prefers-reduced-motion:reduce){.more,.orig{animation:none}}
+@media (prefers-reduced-motion:reduce){.more,.orig,.ans{animation:none}}
 
 @media (max-width:1080px){:root{--side:230px;--gap:24px;--spine:104px}}
 @media (max-width:860px){
@@ -126,6 +139,7 @@ footer{margin-top:72px;border-top:1px solid var(--rule);padding-block:24px 48px;
   .yr>*{font-size:1.4375rem;padding:18px 0 14px 7px}
   .why{padding-block:0 12px}.why h3{font-size:1.0625rem}
   .tx{padding-bottom:0}.cols,.cols.one{grid-template-columns:minmax(0,1fr)}
+  .ans .is{order:-1} /* today's law first: the old text can fill a phone screen */
   .group>h2{padding:28px 0 10px calc(var(--spine) + var(--gap));font-size:1.375rem}
   .rows a{grid-template-columns:2.2em minmax(0,1fr);font-size:1.0625rem;padding-right:0}.rows small{grid-column:2}
   .pane{padding:12px 14px 6px}.sec{padding-top:40px}
