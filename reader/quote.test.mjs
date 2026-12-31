@@ -24,7 +24,7 @@ test("today's words, however they were pasted", () => {
   for (const t of [
     "cabinet papers of the Council; (j) information which relates to personal information;",
     "CABINET PAPERS OF THE COUNCIL information which relates to per-\nsonal information", // no label, a word split over two lines
-    "Section 8(1)(j) of the X Act says: information which relates to personal information",
+    "Section 8(1)(j) of the RTI Act says: information which relates to personal information",
     "1[(j) information which relates to personal information;]", // India Code's marks
     "There shall be no obligation … cabinet papers of the Council",
   ]) assert.deepEqual(ask(t), ["now", "008", 0], t);
@@ -55,3 +55,10 @@ test("not here, too short, too long", () => {
 });
 
 test("a word keeps the text it came from", () => assert.equal(tokens("(1) Don’t, sub-section").map((t) => t.raw).join(""), "(1) Don’t, sub-section"));
+
+test("only a citation may stand before a quote unremarked", () => {
+  for (const t of ["Section 8(1)(j) of the Right to Information Act, 2005 states that", "s. 8(1)", "Preamble of the Constitution of India:"])
+    assert.deepEqual(ask(`${t} there shall be no obligation to give any citizen`), ["now", "008", 0], t);
+  for (const t of ["Within 30 days", "Despite section 9", "Except as this Act says,", "No"])
+    assert.ok(ask(`${t} there shall be no obligation to give any citizen`)[2] > 0, t);
+});

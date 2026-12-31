@@ -49,7 +49,9 @@ export function align(q, ts) {
   return { score: top, before: q.slice(0, i).filter((t) => t.w), after: q.slice(end).filter((t) => t.w), ops: ops.reverse() };
 }
 
-const CITES = /^(sections?|sec|s|ss|subsection|articles?|art|clause|act|rule|preamble|\d+[a-z]?)$/;
+// The words of a citation. If anything else stands before the match, it counts as a difference: "Within 30 days …"
+// or "Despite section 9 …" changes what the law says.
+const CITE = /^(sections?|sec|ss?|subsection|articles?|art|clause|act|preamble|of|the|right|to|information|rti|constitution|india|says|states|reads|provides|that|\d+[a-z]{0,2}|[a-z]|[ivx]+)$/;
 const MIN = 4, MAX = 600;
 
 // → {kind: "short" | "long" | "none"}, or the best place: {law, file, kind, k, ops, off, matched, also}. kind is
@@ -73,7 +75,7 @@ export function check(text, laws, today) {
     const kind0 = best(wait) > best(now) ? "pending" : "", pool = kind0 ? wait : now;
     const k = pool.findLast((k) => fits[k].score === best(pool)), fit = fits[k];
     if (!fit) return null;
-    const intro = fit.before.some((t) => CITES.test(t.w)) ? fit.before.length : 0; // "Section 8(1)(j) of the RTI Act says"
+    const intro = /^(s|sec|art|preamble|clause|\d)/.test(fit.before[0]?.w) && fit.before.every((t) => CITE.test(t.w)) ? fit.before.length : 0; // "Section 8(1)(j) of the RTI Act says"
     const matched = fit.ops.filter((o) => o.q && o.t).length;
     const off = fit.ops.length - matched + fit.before.length - intro + fit.after.length;
     if (matched < MIN || matched / (size - intro) < 0.6) return null;
