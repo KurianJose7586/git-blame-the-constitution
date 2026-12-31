@@ -1,6 +1,6 @@
-// Reader v0 (KICKOFF.md, T6). Reads data/<law>.json (contract 4). All state lives in the URL hash, so
-// every view is a permanent link: #/<law>/<file>@<date> to read, @<from>..<to> to diff, ?view=blame,
-// and ?published for "as published" instead of "as in force".
+// The reader (KICKOFF.md, T6), built to design/language.md. Reads data/<law>.json (contract 4). All state lives
+// in the URL hash, so every view is a permanent link: #/<law>/<file>@<date> to read, @<from>..<to> to compare,
+// ?view=blame for the latest text with every change opened, and ?published to go by the date a change was passed.
 
 export function versionAt(law, file, date, mode = "in_force") {
   let hit = null;
@@ -31,177 +31,366 @@ export function route({ law, file, date, from, view, mode }) {
   return q.length ? `${h}?${q.join("&")}` : h;
 }
 
+// Comparing. Both levels (a provision's lines, a line's words) use the same longest-common-subsequence walk.
+// chunks() returns runs of {same} or {gone, come}. ponytail: O(n·m) table, fine for a provision's length.
+const key = (w) => w.trim();
+export function chunks(a, b) {
+  const n = a.length, m = b.length;
+  const t = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    t[i][j] = key(a[i]) === key(b[j]) ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const out = [];
+  const run = (kind) => (kind in (out.at(-1) ?? {}) ? out.at(-1) : (out.push(kind === "same" ? { same: [] } : { gone: [], come: [] }), out.at(-1)));
+  for (let i = 0, j = 0; i < n || j < m;) {
+    if (i < n && j < m && key(a[i]) === key(b[j])) { run("same").same.push(b[j++]); i++; }
+    else if (j >= m || (i < n && t[i + 1][j] >= t[i][j + 1])) run("gone").gone.push(a[i++]);
+    else run("gone").come.push(b[j++]);
+  }
+  return out;
+}
+
+// Word changes inside a line. One or two unchanged words between two changes are folded into the change:
+// "of as five may years be" can't be read, "a term of five years → such term as may be" can.
+export function wordDiff(a, b) {
+  const parts = chunks(a.match(/\S+\s*/g) ?? [], b.match(/\S+\s*/g) ?? []), out = [];
+  parts.forEach((p, i) => {
+    const last = out.at(-1), folded = p.same && p.same.length < 3 && last && i < parts.length - 1;
+    if (last?.gone && (p.gone || folded)) { last.gone.push(...(p.gone ?? p.same)); last.come.push(...(p.come ?? p.same)); }
+    else out.push(p.same ? p : { gone: [...p.gone], come: [...p.come] });
+  });
+  return out;
+}
+const share = (d) => { // how much of the two lines survived, 0 to 1
+  const kept = d.reduce((s, p) => s + (p.same?.length ?? 0), 0);
+  return (2 * kept) / (d.reduce((s, p) => s + (p.gone?.length ?? 0) + (p.come?.length ?? 0), 0) + 2 * kept || 1);
+};
+
+// Two versions as {same: lines} and {gone, come, words} hunks. `words` holds the word changes when a line was
+// reworded; it is null when the passage was replaced as a whole, which reads better as before and after.
+export function hunks(before, after) {
+  const out = [];
+  let at = 0;
+  const add = (gone, come, words = null) => { out.push({ gone, come, words, at }); at += come.length; };
+  for (const h of chunks(before, after)) {
+    if (h.same) { out.push({ same: h.same, at }); at += h.same.length; continue; }
+    const pairs = [];
+    let from = 0;
+    h.gone.forEach((g, i) => {
+      for (let j = from; j < h.come.length; j++) {
+        const words = wordDiff(plain(g), plain(h.come[j]));
+        if (share(words) >= 0.5) { pairs.push({ i, j, words }); from = j + 1; return; }
+      }
+    });
+    if (!pairs.length || pairs.length < Math.min(h.gone.length, h.come.length)) { add(h.gone, h.come); continue; }
+    let i = 0, j = 0; // one side is fully paired: reworded lines, with whole lines added or removed between them
+    for (const p of [...pairs, { i: h.gone.length, j: h.come.length }]) {
+      if (p.i > i || p.j > j) add(h.gone.slice(i, p.i), h.come.slice(j, p.j));
+      if (p.words) add([h.gone[p.i]], [h.come[p.j]], p.words);
+      i = p.i + 1; j = p.j + 1;
+    }
+  }
+  return out;
+}
+
+export const lines = (text) => (text ?? "").split("\n").filter((l) => l.trim());
+
+// Which commit wrote each line of version k. The export has git's own answer for the latest text; earlier
+// versions are worked out here by carrying each unchanged line forward.
+export function authors(file, k) {
+  if (k === file.versions.length - 1 && file.blame?.length)
+    return file.versions[k].text.split("\n").flatMap((l, n) => (l.trim() ? [file.blame[n]] : []));
+  let old = [], who = [];
+  for (const v of file.versions.slice(0, k + 1)) {
+    const now = lines(v.text), next = [];
+    let i = 0;
+    for (const c of chunks(old, now)) {
+      if (c.same) { next.push(...who.slice(i, i + c.same.length)); i += c.same.length; }
+      else { next.push(...c.come.map(() => v.commit)); i += c.gone.length; }
+    }
+    [old, who] = [now, next];
+  }
+  return who;
+}
+
 const TODAY = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10); // the date in India (UTC+5:30)
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const fmt = (d) => d
   ? new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
-  : "not yet notified or unknown";
-const label = (c) => c.act.replace(/^The Constitution \((.+)\) Act, \d{4}$/, "$1") + (c.section ? `, s. ${c.section}` : "");
+  : "a date not known";
+const shift = (d, days) => new Date(Date.parse(d) + days * 864e5).toISOString().slice(0, 10);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const and = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+// Names. Headings in capitals ("RIGHT TO INFORMATION AND …") are shown in title case.
+const SMALL = new Set("a an and as at by for in of on or the to".split(" "));
+const caps = (s) => (/[a-z]/.test(s) ? s : s.toLowerCase().replace(/[a-z]+/g, (w, i) => (i && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1)))
+  .replace(/\b(Part|Chapter) ([ivxlc]+[a-z]?)\b/gi, (_, k, n) => `${k} ${n.toUpperCase()}`));
+const actName = (c) => c.act.replace(/^Notification No\. (.+), dated (.+)$/, "Notification $1 of $2")
+  .replace(/^The Constitution \((.+)\) Act, (\d{4})$/, "$1, $2").replace(/^The /, "");
+const theAct = (c) => (c.instrument === "notification" ? "" : "the ") + actName(c);
 const id = (f) => f.path.slice(0, -3);
 const latest = (f) => [...f.versions].reverse().find((v) => v.text)?.text ?? "";
-const heading = (f) => {
-  const first = latest(f).split("\n")[0];
-  const name = id(f).split("/").pop().replace(/-/g, " ");
-  return first.startsWith("# ") ? first.slice(2) : name[0].toUpperCase() + name.slice(1);
-};
+function naming(f) { // "# 8. Exemption from disclosure." → {no: "8", kind: "section", title: "Exemption from disclosure"}
+  const slug = id(f).split("/").pop(), first = latest(f).split("\n")[0];
+  const m = first.match(/^# (?:(\d+[A-Z]*)\. )?(.*?)\.?$/);
+  const title = m ? caps(m[2]) : slug[0].toUpperCase() + slug.slice(1).replace(/-/g, " ");
+  return { no: m?.[1] ?? "", kind: slug.match(/^(article|section)-/)?.[1] ?? "", title };
+}
+const shortName = (f) => { const n = naming(f); return n.no && n.kind ? `${n.kind} ${n.no}` : n.title.replace(/^The /, "the "); };
+
+const isOriginal = (law, i) => law.commits[i].act === law.commits[0].act;
+const when = (c) => c.in_force ?? c.enacted;
+const year = (c) => when(c)?.slice(0, 4) ?? "?";
+const took = (c) => (c.in_force ? `took effect ${fmt(c.in_force)}${c.retrospective ? " (backdated)" : ""}` : "not in effect yet");
+const passedTook = (c) => `${c.instrument === "notification" ? "Issued" : "Passed"} ${fmt(c.enacted)}, ${c.enacted && c.enacted === c.in_force ? "took effect the same day" : took(c)}.`;
+// The day before a change against the day it took effect; by the date passed if it isn't in effect yet.
+const compareLink = (law, file, c) => when(c) && route({ law: law.law, file: id(file), view: "diff", from: shift(when(c), -1), date: when(c), mode: c.in_force ? "in_force" : "enacted" });
 
 // The law files use a small Markdown subset: "# heading", nested "- " lists for depth, "*emphasis*".
 const inline = (s) => esc(s).replace(/\*(.+?)\*/g, "<em>$1</em>");
-function lineHtml(line) {
-  if (line.startsWith("# ")) return `<h2>${inline(line.slice(2))}</h2>`;
-  const m = line.match(/^( *)- (.*)$/);
-  if (m) return `<p style="--depth:${m[1].length / 2}">${inline(m[2])}</p>`;
-  return line.trim() ? `<p>${inline(line)}</p>` : "";
+const parse = (l) => {
+  const m = l.match(/^( *)- (.*)$/), body = m ? m[2] : l.replace(/^# /, "");
+  const n = m && body.match(/^(\(\w+\)|\d+[A-Z]*\.) (.*)$/);
+  return { depth: m ? m[1].length / 2 : 0, label: n?.[1] ?? "", text: n ? n[2] : body };
+};
+function plain(l) { const p = parse(l); return p.text.replace(/\*/g, ""); }
+// A line with no label of its own (a proviso) hangs under the text of the labelled line before it.
+function paras(ls, body = (l) => inline(parse(l).text)) {
+  let depth = -1;
+  return ls.map((l) => {
+    const p = parse(l);
+    if (p.label) depth = p.depth;
+    return `<p${depth < 0 ? ' class="flat"' : ` style="--d:${depth}"`}>${p.label ? `<b>${esc(p.label)}</b>` : ""}${body(l)}</p>`;
+  }).join("");
 }
-const plain = (text) => (text ?? "").split("\n").filter((l) => l.trim())
-  .map((l) => l.replace(/^# /, "").replace(/^( *)- /, (_, s) => " ".repeat(s.length / 2)).replace(/\*/g, ""))
-  .join("\n");
+const marked = (h) => paras(h.come, () => h.words.map((p) => p.same ? esc(p.same.join(""))
+  : `${p.gone.length ? `<del>${esc(p.gone.join("").trimEnd())}</del> ` : ""}${p.come.length ? `<ins>${esc(p.come.join("").trimEnd())}</ins> ` : ""}`).join(""));
+const verb = (h) => (h.words ? "Words changed" : !h.gone.length ? "Added" : !h.come.length ? "Removed" : "Replaced");
+const labelOf = (ls) => parse(ls[0]).label.replace(/\.$/, "") || (/^\W*Provided/.test(plain(ls[0])) ? "a proviso" : "a passage");
 
 const cache = {};
-const load = (law) => (cache[law] ??= fetch(`data/${law}.json`).then((r) => {
-  if (!r.ok) throw new Error(`No data for "${law}".`);
+const load = (law) => (cache[law] ??= fetch(`data/${encodeURIComponent(law)}.json`).then((r) => {
+  if (!r.ok) throw new Error(`This site has no law called “${law}”.`);
   return r.json();
 }).catch((e) => { delete cache[law]; throw e; }));
+
+// One run of lines written by the same commit: the year on the spine, the text, and who wrote it.
+function segments(law, file, k) {
+  const ls = lines(file.versions[k].text), who = authors(file, k), out = [];
+  ls.forEach((l, n) => {
+    if (l.startsWith("# ")) return; // the page's title
+    if (out.at(-1)?.c === who[n]) out.at(-1).lines.push(l);
+    else out.push({ c: who[n], lines: [l] });
+  });
+  return out;
+}
+function wrote(law, file, s) { // the hunks of commit s.c that wrote this run
+  const k = file.versions.findIndex((v) => v.commit === s.c);
+  return hunks(lines(file.versions[k - 1]?.text), lines(file.versions[k]?.text)).filter((h) => h.come?.some((l) => s.lines.includes(l)));
+}
+const words = (h) => new Set(h.map(verb)).size === 1 ? verb(h[0]) : "Changed";
+const said = (c) => `${c.text ? `<h3>${c.section ? `Section ${esc(c.section)} says` : "The amending words"}</h3><blockquote>${esc(c.text)}</blockquote>` : ""}
+  ${c.gazette ? `<p class="muted">${esc(c.gazette)}</p>` : ""}<p><a class="act" href="${esc(c.source)}">Source</a></p>`;
+
+function segment(law, file, s, n, open) {
+  const c = law.commits[s.c], amd = !isOriginal(law, s.c);
+  if (!amd) return `<section class="seg" data-c="${s.c}"><div class="yr"><button class="y" type="button" aria-label="${year(c)}, original text. Show details">${year(c)}</button></div>
+    <div class="tx law">${paras(s.lines)}</div></section>`;
+  const hs = wrote(law, file, s), did = hs.length ? words(hs) : "Changed", link = compareLink(law, file, c);
+  const was = hs.filter((h) => h.gone.length);
+  return `<section class="seg amd" data-c="${s.c}" id="s${n}">
+    <div class="yr"><button class="y" type="button" aria-expanded="${open}" aria-controls="m${n}" aria-label="${year(c)}, ${did.toLowerCase()}. Show details">${year(c)}</button></div>
+    <div class="tx law">${paras(s.lines)}</div>
+    <div class="side"><div class="why"><h3>${did} by ${esc(theAct(c))}</h3><p>${passedTook(c)}</p>
+      <button class="act tog" type="button" aria-expanded="${open}" aria-controls="m${n}">${toggleText(open, was.length)}</button></div>
+      <div class="said"${open ? "" : " hidden"}>${said(c)}</div></div>
+    <div class="more" id="m${n}" data-was="${was.length}"${open ? "" : " hidden"}>${was.map((h) => h.words
+      ? `<div class="pane is"><h3>What changed</h3><div class="law">${marked(h)}</div></div>`
+      : `<div class="pane was"><h3>${c.in_force ? `Until ${fmt(shift(c.in_force, -1))} it said` : "It said"}</h3><div class="law">${paras(h.gone)}</div></div>`).join("")
+      || `<p class="muted">There was nothing here before.</p>`}
+      ${link ? `<p><a class="act" href="${esc(link)}">See the whole ${esc(naming(file).kind || "text")} before and after</a></p>` : ""}</div></section>`;
+}
+const toggleText = (open, was) => (open ? "Close" : was ? "What it said before" : "The amending words");
+
+function wire(app, law) { // tapping a passage, its year or its link shows who wrote it, and keeps that on screen
+  const show = (el) => el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+  const toggle = (seg, open) => {
+    const more = seg.querySelector(".more");
+    seg.querySelector(".said").hidden = more.hidden = !(open ?? more.hidden);
+    seg.querySelectorAll("[aria-expanded]").forEach((b) => b.setAttribute("aria-expanded", !more.hidden));
+    seg.querySelector(".tog").textContent = toggleText(!more.hidden, +more.dataset.was);
+    if (!more.hidden) show(seg.querySelector(".why"));
+  };
+  const original = (seg, p) => {
+    const c = law.commits[seg.dataset.c], was = p.nextElementSibling;
+    app.querySelectorAll(".orig").forEach((e) => e.remove());
+    if (was?.className === "orig") return;
+    p.insertAdjacentHTML("afterend", `<div class="orig" role="status"><b>Original text.</b> Part of ${esc(c.act)}. ${passedTook(c)} <a href="${esc(c.source)}">Source</a></div>`);
+    show(p.nextElementSibling);
+  };
+  app.querySelectorAll(".seg[data-c]").forEach((seg) => {
+    const amd = seg.classList.contains("amd"), ps = [...seg.querySelectorAll(".tx p")];
+    seg.querySelector(".tx").onclick = (e) => {
+      const p = e.target.closest(".tx p");
+      if (!p || getSelection().toString()) return;
+      amd ? toggle(seg) : original(seg, p);
+    };
+    const y = seg.querySelector(".y");
+    // The year stays in view down a long passage, so its note goes under the paragraph level with it.
+    y.onclick = () => (amd ? toggle(seg) : original(seg, ps.find((p) => p.getBoundingClientRect().bottom > y.getBoundingClientRect().top) ?? ps.at(-1)));
+    if (amd) seg.querySelector(".tog").onclick = () => toggle(seg);
+  });
+  app.querySelectorAll("[data-jump]").forEach((b) => {
+    b.onclick = () => {
+      const seg = $(`#s${b.dataset.jump}`);
+      toggle(seg, true);
+      seg.scrollIntoView({ block: "start" });
+      seg.querySelector(".y").focus({ preventScroll: true });
+    };
+  });
+}
+
+// ---------------------------------------------------------------- pages
 
 async function home(app) {
   const r = await fetch("data/laws.json");
   if (!r.ok) throw new Error("No laws exported yet. Run publish/export.py.");
   const laws = await r.json();
-  app.innerHTML = `<h1>Indian law, with its history</h1>
-    <p class="lede">Every amendment is a commit. Read any provision as it stood on any date, see which amendment wrote each clause, and compare any two dates.</p>
-    <ul class="toc">${laws.map((l) => `<li><a href="#/${esc(l.law)}">${esc(l.title)}</a></li>`).join("")}</ul>`;
+  app.innerHTML = `<div class="w hd"><h1>Read Indian law as it stood on any day</h1>
+      <p class="lede">Laws get rewritten a few words at a time. Here you can see who changed each line, when it took effect, and what it said before.</p></div>
+    <nav class="w spine laws" aria-label="Laws">${laws.map((l) => `<div class="seg"><div class="yr"><span>${l.law === "constitution" ? "1950" : esc(l.title.match(/\d{4}$/)?.[0] ?? "")}</span></div><a href="#/${esc(l.law)}">${esc(l.title)}</a></div>`).join("")}</nav>
+    <div id="eg"></div>
+    <section class="w sec"><h2>Every change has two dates</h2><div class="pair">
+      <p><b>Passed</b> is the day the President signed the amending Act, or the government issued the notification.</p>
+      <p><b>Took effect</b> is the day the new words began to apply. That can be years later, or an earlier day if the change was backdated.</p></div></section>`;
+  // One real change, drawn by the same code as the section pages.
+  if (!laws.some((l) => l.law === "rti-act")) return;
+  const law = await load("rti-act"), file = law.files.find((f) => id(f) === "chapter-ii/section-008");
+  const segs = file ? segments(law, file, file.versions.length - 1) : [], n = segs.findIndex((s) => !isOriginal(law, s.c));
+  if (n < 0 || !$("#eg")) return;
+  $("#eg").innerHTML = `<section class="w sec"><h2>How to read a page</h2><p class="lede" style="margin-top:0">The column shows the year each passage was written. Bright yellow means it changed after the law was first passed. This one is from section 8 of the Right to Information Act, which lists what the government may refuse to tell you. Clauses (a) to (i) are left out here.</p></section>
+    <div class="w spine" style="margin-top:24px">${n ? segment(law, file, { ...segs[0], lines: segs[0].lines.slice(0, 1) }, 0) : ""}${segment(law, file, segs[n], n, true)}</div>
+    <p class="w"><a class="act" href="#/rti-act/chapter-ii/section-008">Read all of section 8</a></p>`;
+  wire($("#eg"), law);
 }
 
-function toc(app, law) {
-  const groups = new Map(), titles = {};
+function contents(app, law) {
+  const groups = new Map();
   for (const f of law.files) {
-    const folder = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/"))
-      : f.path.startsWith("schedule") ? "Schedules" : "";
-    if (!groups.has(folder)) groups.set(folder, []);
-    if (f.path.endsWith("/README.md")) {  // a folder's heading, e.g. "CHAPTER III — THE CENTRAL INFORMATION COMMISSION"
-      titles[folder] = latest(f).split("\n").filter((l) => l.trim()).map((l) => l.replace(/^# /, "")).join(" — ");
-      continue;
-    }
-    groups.get(folder).push(f);
+    const folder = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : f.path.startsWith("schedule") ? "~" : "";
+    if (!groups.has(folder)) groups.set(folder, { title: folder === "~" ? "Schedules" : "", files: [] });
+    if (f.path.endsWith("/README.md")) groups.get(folder).title = lines(latest(f)).map((l) => caps(l.replace(/^# /, ""))).join(". ");
+    else groups.get(folder).files.push(f);
   }
-  const touched = {};
-  law.files.forEach((f) => f.versions.forEach((v) => (touched[v.commit] ??= []).push(f)));
-  const fileLink = (f, extra = {}) => esc(route({ law: law.law, file: id(f), ...extra }));
-  app.innerHTML = `<h1>${esc(law.title)}</h1>
-    ${[...groups].sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : 0)).map(([folder, files]) => `
-      ${folder ? `<h2 class="sub">${esc(titles[folder] || folder)}</h2>` : ""}
-      <ul class="toc">${files.map((f) => `<li><a href="${fileLink(f)}">${esc(heading(f))}<small>${esc(f.path)}</small></a></li>`).join("")}</ul>`).join("")}
-    <h2 class="sub">Amendments, in order of enactment</h2>
-    <ol class="timeline">${law.commits.map((c, i) => `<li>
-      <time datetime="${esc(c.enacted)}">${fmt(c.enacted)}</time>
-      <span><b>${esc(label(c))}</b>. In force ${fmt(c.in_force)}${c.retrospective ? " (retrospective)" : ""}.</span>
-      <span class="files">${(touched[i] || []).map((f) => `<a href="${fileLink(f, c.in_force ? { date: c.in_force } : { date: c.enacted, mode: "enacted" })}">${esc(f.path)}</a>`).join("")}</span>
-    </li>`).join("")}</ol>`;
+  const files = [...groups.values()].flatMap((g) => g.files);
+  const changes = (f) => f.versions.filter((v) => !isOriginal(law, v.commit)).length;
+  const row = (f) => {
+    const { no, title } = naming(f), n = changes(f), gone = f.versions.at(-1).text === null;
+    return `<li><a href="${esc(route({ law: law.law, file: id(f) }))}"><b>${esc(no)}</b><span class="n">${esc(title)}</span>${n ? `<small>${gone ? "Removed" : `Changed ${n === 1 ? "once" : `${n} times`}`}</small>` : ""}</a></li>`;
+  };
+  const block = (fs) => { // runs of provisions last written in the same year share one cell of the spine
+    const runs = [];
+    for (const f of fs) {
+      const c = law.commits[f.versions.at(-1).commit], y = year(c), amd = changes(f) > 0;
+      if (runs.at(-1)?.y === y && runs.at(-1).amd === amd) runs.at(-1).fs.push(f);
+      else runs.push({ y, amd, fs: [f] });
+    }
+    return runs.map((r) => `<div class="seg${r.amd ? " amd" : ""}"><div class="yr"><span>${r.y}</span></div><ul class="rows">${r.fs.map(row).join("")}</ul></div>`).join("");
+  };
+  const acts = new Map(); // an amending Act is one entry, however many commits it took
+  law.commits.forEach((c, i) => {
+    if (isOriginal(law, i)) return;
+    if (!acts.has(c.act)) acts.set(c.act, { c, is: [] });
+    acts.get(c.act).is.push(i);
+  });
+  const newest = [...acts.values()].sort((a, b) => (b.c.in_force ?? "9999").localeCompare(a.c.in_force ?? "9999"));
+  const changed = files.filter(changes).length;
+  app.innerHTML = `<div class="w hd"><h1>${esc(law.title)}</h1>
+      <p class="lede">${changed ? `${changed} of its ${plural(files.length, "part")} on this site ${changed === 1 ? "has" : "have"} changed since ${year(law.commits[0])}. The bright years mark them.` : `Nothing here has changed since ${year(law.commits[0])}.`}</p>
+      ${newest.length ? `<p class="acts"><button class="act" id="to-changes" type="button">Go to the ${plural(newest.length, "amendment")}</button></p>` : ""}</div>
+    <div class="w spine">${[...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, g]) => `<section class="group">${g.title ? `<h2>${esc(g.title)}</h2>` : ""}${block(g.files)}</section>`).join("")}</div>
+    ${newest.length ? `<section class="w spine group" id="changes" tabindex="-1"><h2>Every amendment, newest first</h2>
+      ${newest.map(({ c, is }) => `<div class="seg amd"><div class="yr"><span>${year(c)}</span></div><div class="ev"><h3>${esc(actName(c))}</h3><p class="muted">${passedTook(c)}</p>
+        <p class="acts">${is.flatMap((i) => law.files.filter((f) => f.versions.some((v) => v.commit === i)).map((f) => {
+          const href = compareLink(law, f, law.commits[i]) || route({ law: law.law, file: id(f) });
+          return `<a class="act" href="${esc(href)}">What it changed in ${esc(shortName(f))}</a>`;
+        })).join("")}</p></div></div>`).join("")}</section>` : ""}`;
+  if (newest.length) $("#to-changes").onclick = () => { $("#changes").scrollIntoView(); $("#changes").focus({ preventScroll: true }); };
 }
 
-function shell(law, file, r, body) {
-  const first = law.commits[file.versions[0].commit];
-  const tab = (view, text, extra) =>
-    `<a href="${esc(route({ ...r, file: id(file), view, ...extra }))}"${r.view === view ? ' aria-current="page"' : ""}>${text}</a>`;
-  return `<p class="crumb"><a href="#/${esc(law.law)}">${esc(law.title)}</a> / ${esc(file.path)}</p>
-    <h1>${esc(heading(file))}</h1>
-    <nav class="tabs" aria-label="Views">${tab("read", "Read", { from: null })}${tab("blame", "Blame", { from: null })}${
-      tab("diff", "Diff", { from: r.from || first.in_force || first.enacted, date: r.date || TODAY })}</nav>
-    ${body}`;
+function header(law, file, acts) {
+  const { no, kind, title } = naming(file);
+  return `<div class="w hd"><p class="up"><a href="#/${esc(law.law)}">${esc(law.title)}</a>${no && kind ? `, ${kind} ${esc(no)}` : ""}</p>
+    <h1>${esc(title)}</h1><p class="acts">${acts}</p></div>`;
 }
+const modes = (r) => `<select id="mode" aria-label="Which date counts"><option value="in_force">in effect on</option><option value="enacted"${r.mode === "enacted" ? " selected" : ""}>passed by</option></select>`;
 
 function read(app, law, file, r) {
-  const date = r.date || TODAY;
-  const dates = [...new Set([...file.versions.map((v) => law.commits[v.commit][r.mode]).filter(Boolean), TODAY])].sort();
-  const at = Math.max(0, dates.findLastIndex((d) => d <= date));
-  const v = versionAt(law, file, date, r.mode);
-  const c = v && law.commits[v.commit];
-  const status = v?.text
-    ? `${c.act === law.commits[0].act ? "Original text" : `Text as amended by <b>${esc(label(c))}</b>`}: enacted ${fmt(c.enacted)}, in force ${fmt(c.in_force)}.`
-    : v ? `Omitted by ${esc(label(c))}.`
-    : r.mode === "in_force" && versionAt(law, file, date, "enacted")
-      ? `Enacted but not in force on ${fmt(date)}. <a href="${esc(route({ ...r, date, mode: "enacted" }))}">Read it as published</a>.`
-      : `Not yet enacted on ${fmt(date)}.`;
-  const to = (d, mode = r.mode) => route({ ...r, view: "read", from: null, date: d, mode });
-  app.innerHTML = shell(law, file, r, `
-    <div class="controls">
-      <label for="date">As <select id="mode" aria-label="Timeline">
-        <option value="in_force">in force</option><option value="enacted"${r.mode === "enacted" ? " selected" : ""}>published</option>
-      </select> on</label>
-      <input type="date" id="date" value="${esc(date)}" max="${TODAY}">
-      <input type="range" id="slider" min="0" max="${dates.length - 1}" value="${at}" aria-label="Amendment dates">
-    </div>
-    <div class="ticks">${dates.map((d, i) => `<a href="${esc(to(d))}"${i === at && d === date ? ' aria-current="true"' : ""}>${d === TODAY ? "today" : esc(d.slice(0, 4))}</a>`).join("")}</div>
-    ${v?.text ? `<article class="law">${v.text.split("\n").map(lineHtml).join("")}</article>` : ""}
-    <p class="status">${status}</p>
-    <p class="status"><button id="cite">Copy a link to this version</button></p>`);
+  const every = r.view === "blame", date = r.date || TODAY;
+  const v = every ? file.versions.at(-1) : versionAt(law, file, date, r.mode); // ?view=blame is the latest text passed
+  const k = file.versions.indexOf(v), c = v && law.commits[v.commit], first = law.commits[file.versions[0].commit];
+  const to = (d, mode = r.mode) => route({ law: law.law, file: id(file), view: "read", date: d, mode });
+  const segs = v?.text ? segments(law, file, k) : [], amended = segs.map((s, n) => [s, n]).filter(([s]) => !isOriginal(law, s.c));
+  const dated = file.versions.filter((x) => law.commits[x.commit][r.mode]), of = (x) => law.commits[x.commit][r.mode];
+  const now = every ? "The latest text, " : date === TODAY ? "Today’s text, " : `The text on ${fmt(date)}, `;
+  const status = !v
+    ? r.mode === "in_force" && versionAt(law, file, date, "enacted")
+      ? `<b>Passed, but not in effect on ${fmt(date)}.</b> <a href="${esc(to(date, "enacted"))}">Read it as passed</a>`
+      : `<b>This did not exist on ${fmt(date)}.</b> ${when(first) ? `<a href="${esc(route({ ...r, view: "read", date: when(first) }))}">Go to the first version</a>` : ""}`
+    : !v.text ? `<b>Removed</b> by ${esc(theAct(c))}. ${passedTook(c)}`
+    : isOriginal(law, v.commit) ? `<b>${now}the original text.</b> ${passedTook(c)}`
+    : `<b>${now}as last changed by ${esc(theAct(c))}.</b> ${passedTook(c)}`;
+  app.innerHTML = header(law, file, `
+      ${amended.length ? `<a class="act" href="${esc(route({ ...r, view: every ? "read" : "blame", date: every ? null : r.date }))}">${every ? "Close changes" : "Open changes"}</a>` : ""}
+      <a class="act" href="${esc(route({ ...r, view: "diff", from: when(first) ?? TODAY, date }))}">Compare two dates</a>
+      <button class="act" id="cite" type="button">Copy link</button>`) + `
+    <div class="band"><div class="w">
+      <div class="ask"><span>The law</span>${modes(r)}<input type="date" id="date" aria-label="Date" value="${esc(date)}" max="${TODAY}">${date === TODAY ? "" : `<a class="act" href="${esc(to(null))}">Go to today</a>`}</div>
+      <nav class="vers" aria-label="Versions of this text">${dated.map((x, i) => {
+        const end = dated[i + 1] ? of(dated[i + 1]) : TODAY, amd = !isOriginal(law, x.commit);
+        return `<a href="${esc(to(of(x)))}" class="${amd ? "amd" : ""}" style="--days:${Math.max(1, Math.round((Date.parse(end) - Date.parse(of(x))) / 864e5))}"${x === v ? ' aria-current="true"' : ""} aria-label="From ${fmt(of(x))}, ${amd ? `changed by ${esc(actName(law.commits[x.commit]))}` : "the original text"}">${of(x).slice(0, 4)}</a>`;
+      }).join("")}${r.mode === "in_force" && dated.length < file.versions.length ? `<a class="wait amd" href="${esc(to(TODAY, "enacted"))}">Not in effect yet</a>` : ""}</nav>
+      <p class="state">${status}</p></div></div>
+    ${amended.length ? `<div class="w jump"><span>Changed since ${year(first)}:</span>${amended.map(([s, n]) => `<button type="button" data-jump="${n}">${esc(labelOf(s.lines))}</button>`).join("")}</div>` : ""}
+    <div class="w spine">${segs.map((s, n) => segment(law, file, s, n, every)).join("")}</div>`;
+  wire(app, law);
   $("#date").onchange = (e) => e.target.value && go(to(e.target.value));
-  $("#slider").onchange = (e) => go(to(dates[e.target.value]));
   $("#mode").onchange = (e) => go(to(date, e.target.value));
-  $("#cite").onclick = (e) => navigator.clipboard.writeText(location.href.split("#")[0] + to(date))
-    .then(() => { e.target.textContent = "Copied"; });
+  $("#cite").onclick = (e) => navigator.clipboard.writeText(location.href.split("#")[0] + (every ? location.hash : to(date)))
+    .then(() => { e.target.textContent = "Link copied"; }, () => { e.target.textContent = "Couldn't copy. Use the address bar"; });
 }
 
-function blame(app, law, file, r) {
-  const text = file.versions.at(-1).text;
-  if (!text) {
-    app.innerHTML = shell(law, file, r, `<p class="status">Not in the current text.</p>`);
-    return;
-  }
-  const lines = text.split("\n");
-  if (lines.at(-1) === "") lines.pop();
-  const eras = file.versions.map((v) => v.commit);
-  const colour = (i) => `var(--era${(eras.indexOf(i) % 8) + 1})`; // ponytail: 8 colours, cycles beyond that
-  const blocks = [];
-  lines.forEach((l, n) => {
-    const c = file.blame[n];
-    if (blocks.at(-1)?.c === c) blocks.at(-1).lines.push(l);
-    else blocks.push({ c, lines: [l] });
-  });
-  app.innerHTML = shell(law, file, r, `
-    <p class="status">The current text, as published. Each block shows the amendment that last changed it.</p>
-    <div class="blame-wrap">
-      <div class="blame">${blocks.map((b) => {
-        const c = law.commits[b.c];
-        return `<div class="blk" tabindex="0" data-c="${b.c}" style="--c:${colour(b.c)}">
-          <div class="gut"><code>${esc(c.sha.slice(0, 7))}</code><span>${esc(label(c))}</span><span>in force ${fmt(c.in_force)}</span></div>
-          <div class="lines">${b.lines.map(lineHtml).join("")}</div></div>`;
-      }).join("")}</div>
-      <aside class="card" id="card" aria-live="polite"></aside>
-    </div>`);
-  const show = (i) => {
-    const c = law.commits[i];
-    const card = $("#card");
-    card.style.setProperty("--c", colour(i));
-    card.innerHTML = `<h3>${esc(label(c))}</h3>
-      <dl><dt>Act</dt><dd>${esc(c.act)}</dd>
-        <dt>Enacted</dt><dd>${fmt(c.enacted)}</dd>
-        <dt>In force</dt><dd>${fmt(c.in_force)}${c.retrospective ? " (retrospective)" : ""}</dd>
-        ${c.gazette ? `<dt>Gazette</dt><dd>${esc(c.gazette)}</dd>` : ""}
-        <dt>Commit</dt><dd><code>${esc(c.sha.slice(0, 12))}</code></dd></dl>
-      ${c.text ? `<p class="amending">${esc(c.text)}</p>` : ""}
-      <a href="${esc(c.source)}">Source</a>`;
-    app.querySelectorAll(".blk").forEach((el) => el.classList.toggle("on", +el.dataset.c === i));
-  };
-  app.querySelectorAll(".blk").forEach((el) => {
-    el.onmouseenter = el.onfocus = el.onclick = () => show(+el.dataset.c);
-  });
-  show(eras.at(-1));
-}
-
-function diff(app, law, file, r) {
+function compare(app, law, file, r) {
   r = { ...r, date: r.date || TODAY }; // "@1950-01-26.." compares with today
-  const at = (d) => versionAt(law, file, d, r.mode)?.text;
-  const parts = Diff.diffWords(plain(at(r.from)), plain(at(r.date)));
-  app.innerHTML = shell(law, file, r, `
-    <div class="controls">
-      <label>From <input type="date" id="from" value="${esc(r.from)}" max="${TODAY}"></label>
-      <label>to <input type="date" id="to" value="${esc(r.date)}" max="${TODAY}"></label>
-      <span>as ${r.mode === "enacted" ? "published" : "in force"}</span>
-    </div>
-    <article class="law diff">${parts.map((p) => p.added ? `<ins>${esc(p.value)}</ins>` : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value)).join("") || "No text on either date."}</article>
-    <p class="status">Green was added between the two dates and red was removed.</p>`);
+  const [va, vb] = [r.from, r.date].map((d) => versionAt(law, file, d, r.mode));
+  const [ka, kb] = [va, vb].map((v) => file.versions.indexOf(v));
+  const hs = hunks(lines(va?.text), lines(vb?.text)), who = vb?.text ? authors(file, kb) : [];
+  const by = (h) => { // the commit that wrote the new lines, or the first one to drop the old
+    if (h.come.length && kb >= ka) return who[h.at];
+    return file.versions.slice(ka + 1, kb + 1).find((v) => !lines(v.text).includes(h.gone[0]))?.commit;
+  };
+  const changed = hs.filter((h) => !h.same), day = (d) => (d === TODAY ? `${fmt(d)}, today` : fmt(d));
+  const wc = (ls) => plural(ls.reduce((n, l) => n + (plain(l).match(/\S+/g)?.length ?? 0), 0), "word");
+  const body = (ls) => ls.filter((l) => !l.startsWith("# ")), label = (l) => parse(l).label;
+  const rows = hs.map((h) => {
+    if (h.same) {
+      const ls = body(h.same), top = Math.min(...ls.filter(label).map((l) => parse(l).depth)), tops = ls.filter((l) => parse(l).depth === top).map(label).filter(Boolean);
+      return ls.length ? `<div class="seg"><div class="yr"></div><details class="same"><summary>${tops.length ? esc(tops.length > 3 ? `${tops[0]} to ${tops.at(-1)}` : and(tops)) : plural(ls.length, "paragraph")}: no change</summary><div class="law">${paras(ls)}</div></details></div>` : "";
+    }
+    const i = by(h), c = i === undefined ? null : law.commits[i], amd = i !== undefined && !isOriginal(law, i);
+    const pane = (cls, d, ls, none) => `<div class="pane ${cls}"><h3>${day(d)}${ls.length ? ` <span class="muted">${wc(ls)}</span>` : ""}</h3>${ls.length ? `<div class="law">${paras(ls)}</div>` : `<p class="muted">${none}</p>`}</div>`;
+    return `<div class="seg amd"><div class="yr"><span>${c ? year(c) : ""}</span></div><div class="cmp">
+      <h3>${esc([label((h.come.length ? h.come : h.gone)[0]), verb(h)].filter(Boolean).join(" "))}${amd ? ` by ${esc(theAct(c))}` : ""}</h3>
+      <div class="cols${h.words ? " one" : ""}">${h.words ? `<div class="pane is"><div class="law">${marked(h)}</div></div>`
+        : pane("was", r.from, h.gone, "Nothing here yet") + pane("is", r.date, h.come, "Nothing here now")}</div>
+      ${c ? `<p class="by muted">${passedTook(c)}</p>` : ""}${amd && c.text ? `<details><summary>The amending words</summary>${said(c)}</details>` : ""}</div></div>`;
+  }).join("");
+  app.innerHTML = header(law, file, `<a class="act" href="${esc(route({ law: law.law, file: id(file), view: "read", date: r.date === TODAY ? null : r.date, mode: r.mode }))}">Read the full text</a>`) + `
+    <div class="band"><div class="w"><div class="ask"><span>Compare the law</span>${modes(r)}<input type="date" id="from" aria-label="Earlier date" value="${esc(r.from)}" max="${TODAY}"><span>with</span><input type="date" id="to" aria-label="Later date" value="${esc(r.date)}" max="${TODAY}"></div>
+      <p class="state"><b>${changed.length ? `${plural(changed.length, "passage")} differ${changed.length === 1 ? "s" : ""}.` : va || vb ? "The text is the same on both dates." : "There was no text on either date."}</b>${changed.some((h) => h.words) ? " Struck-out words were removed and underlined words were added." : ""}</p></div></div>
+    <div class="w spine">${rows}</div>`;
+  $("#mode").onchange = (e) => go(route({ ...r, mode: e.target.value }));
   $("#from").onchange = (e) => e.target.value && go(route({ ...r, from: e.target.value }));
   $("#to").onchange = (e) => e.target.value && go(route({ ...r, date: e.target.value }));
 }
@@ -220,14 +409,14 @@ async function render() {
     $("#official").href = law.official;
     if (!r.file) {
       document.title = law.title;
-      return toc(app, law);
+      return contents(app, law);
     }
     const file = law.files.find((f) => id(f) === r.file);
-    if (!file) throw new Error(`${law.title} has no ${r.file}.`);
-    document.title = `${heading(file)} · ${law.title}`;
-    ({ read, blame, diff })[r.view](app, law, file, r);
+    if (!file) throw new Error(`${law.title} has nothing at “${r.file}”.`);
+    document.title = `${naming(file).title} · ${law.title}`;
+    ({ read, blame: read, diff: compare })[r.view](app, law, file, r);
   } catch (e) {
-    app.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    app.innerHTML = `<p class="w error">${esc(e.message)} <a href="#/">See all the laws</a></p>`;
   } finally {
     if (focused) document.getElementById(focused)?.focus();
   }
@@ -239,6 +428,17 @@ function go(hash) {
 }
 
 if (typeof document !== "undefined") {
-  addEventListener("hashchange", render);
+  // A followed link opens at the top; Back returns to where the reader was; changing the date stays put.
+  const seen = {}, page = (h) => h.split(/[@?]/)[0];
+  let at = location.hash, followed = false;
+  addEventListener("click", (e) => {
+    if (e.target.closest?.('a[href^="#"]')) { seen[location.hash] = scrollY; followed = true; }
+  });
+  addEventListener("hashchange", async () => {
+    const same = page(at) === page(location.hash), y = followed ? 0 : seen[location.hash] ?? 0;
+    at = location.hash; followed = false;
+    await render();
+    if (!same) scrollTo(0, y);
+  });
   render();
 }

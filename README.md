@@ -47,7 +47,7 @@ On IndiaAmend-200, 194 amendments to Indian law it wasn't trained on, the model 
 - [india-law/constitution](https://github.com/india-law/constitution) ([blame on Article 15](https://github.com/india-law/constitution/blame/main/part-iii/article-015.md))
 - [india-law/rti-act](https://github.com/india-law/rti-act)
 
-![Blame on Article 15 in the reader: 1950, 1951, 2006 and 2019 in four colours](screenshots/blame-article-15.jpg)
+![Article 15 in the reader, with the years 1950, 1951, 2006 and 2019 beside the clauses written then](screenshots/article-15.jpg)
 
 Build each repository and the reader's data, then serve the reader at http://localhost:8123:
 

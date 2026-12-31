@@ -1,94 +1,144 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
 <title>git blame the Constitution</title>
-<script src="https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js" integrity="sha256-yb2fdELbCTx5a1G2KuGZthnBWP12GkyprIXaWKgCS4w=" crossorigin="anonymous"></script>
+<meta name="description" content="Read Indian law as it stood on any day, and see which amendment wrote each line.">
+<meta property="og:title" content="git blame the Constitution">
+<meta property="og:description" content="Read Indian law as it stood on any day, and see which amendment wrote each line.">
+<meta name="theme-color" content="#fbfbf9" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#15160f" media="(prefers-color-scheme:dark)">
+<link rel="icon" href="favicon.svg">
+<link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/tiro-devanagari-hindi.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* The year spine. design/language.md explains every choice here. */
+@font-face{font-family:Anek;src:url(fonts/anek-latin.woff2) format("woff2");font-weight:100 800;font-stretch:75% 125%;font-display:swap}
+@font-face{font-family:Tiro;src:url(fonts/tiro-devanagari-hindi.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Tiro;src:url(fonts/tiro-devanagari-hindi-italic.woff2) format("woff2");font-style:italic;font-display:swap}
 :root{
-  --bg:#f3f4f1;--surface:#fff;--inset:#eceee9;--ink:#14171a;--ink-2:#4a5056;--ink-3:#697076;--line:#d9dcd5;--line-2:#bfc4bd;
-  --mark:#ffe14d;--mark-ink:#3a2f00;--add-bg:#d9f2d9;--add-ink:#0b5a0b;--rem-bg:#f9dede;--rem-ink:#8f1d1d;
-  --era1:#2a78d6;--era2:#eb6834;--era3:#1baf7a;--era4:#eda100;--era5:#8a5cd6;--era6:#d6457a;--era7:#0e9aa7;--era8:#8d6e3f;
-  --f-ui:system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:ui-monospace,Consolas,monospace;--f-law:Georgia,serif;
-  color-scheme:light;
+  --page:#fbfbf9;--ink:#17180f;--ink-2:#55574a;--rule:#d9dacf;--hover:#f1f1ea;
+  --old:#ffedc2;--on-old:#17180f;--new:#ffb81c;--on-new:#17180f;--before:#ecede5;--now:#fff3d6;
+  --band:#17180f;--on-band:#fbfbf9;--on-band-2:#c3c5b6;--field:#2c2e22;
+  --ui:Anek,system-ui,-apple-system,"Segoe UI",sans-serif;--law:Tiro,Georgia,serif;
+  --spine:124px;--gap:32px;--side:300px;--lab:2.4em;--in:2.4em;color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#0f1113;--surface:#171a1d;--inset:#1f2327;--ink:#eceeeb;--ink-2:#b5babf;--ink-3:#8b9197;--line:#2b3035;--line-2:#41474d;
-  --mark:#5c4b0b;--mark-ink:#fff0b3;--add-bg:#173a1d;--add-ink:#97e597;--rem-bg:#401a1a;--rem-ink:#f5a9a9;
-  --era1:#3987e5;--era2:#d95926;--era3:#199e70;--era4:#c98500;--era5:#9b74e0;--era6:#d9608c;--era7:#26b3bf;--era8:#b08a55;
-  color-scheme:dark;
+  --page:#15160f;--ink:#f0efe4;--ink-2:#b3b5a4;--rule:#3a3c2f;--hover:#1f2017;
+  --old:#3f3415;--on-old:#ffe3a1;--before:#25271d;--now:#3a3013;
+  --band:#25271d;--on-band:#f0efe4;--on-band-2:#b3b5a4;--field:#15160f;color-scheme:dark;
 }}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--f-ui);padding:0 16px 64px;-webkit-font-smoothing:antialiased}
-.wrap{max-width:1040px;margin-inline:auto}
-a{color:inherit;text-underline-offset:3px}
-:focus-visible{outline:2px solid var(--era1);outline-offset:2px}
-.top{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--line);margin-bottom:28px}
-.brand{font-weight:600;font-size:18px;text-decoration:none}
-.brand code{font:500 .95em var(--f-mono)}
-.disclaimer{margin:0;font-size:13px;color:var(--ink-2)}
-.disclaimer b{background:var(--mark);color:var(--mark-ink);padding:1px 6px;border-radius:4px;font-weight:600}
-h1{font-size:clamp(26px,4vw,38px);line-height:1.15;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
-.lede{font-size:18px;color:var(--ink-2);max-width:62ch;margin:0 0 24px}
-.sub{font:500 12px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:32px 0 10px}
-.crumb{font:13px var(--f-mono);color:var(--ink-2);margin:0 0 10px;overflow-wrap:anywhere}
-.status{font-size:14px;color:var(--ink-2);margin:12px 0}
-.error{color:var(--rem-ink)}
-.toc{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.toc a{display:block;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;text-decoration:none}
-.toc a:hover{border-color:var(--ink-3)}
-.toc small{display:block;font:12px var(--f-mono);color:var(--ink-3)}
-.timeline{list-style:none;margin:0;padding:0;font-size:14px}
-.timeline li{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:2px 14px;padding:10px 0;border-top:1px solid var(--line)}
-.timeline time{font:13px var(--f-mono);color:var(--ink-3);padding-top:1px}
-.timeline .files{grid-column:2;font:12.5px var(--f-mono);display:flex;flex-wrap:wrap;gap:4px 12px}
-.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:18px 0 16px}
-.tabs a{padding:8px 12px;text-decoration:none;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px}
-.tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink)}
-.controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:8px;font-size:14px;color:var(--ink-2)}
-input,select,button{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:8px;padding:6px 10px}
-button{cursor:pointer}
-input[type=range]{flex:1;min-width:180px;padding:0;border:0;background:none;accent-color:var(--ink)}
-.ticks{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
-.ticks a{font:12px var(--f-mono);padding:3px 8px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink-2)}
-.ticks a[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.law{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px;font:17px/1.7 var(--f-law)}
-.law h2,.lines h2{font:600 18px/1.4 var(--f-law);margin:0 0 12px}
-.law p,.lines p{margin:0 0 10px;padding-left:calc(var(--depth,0) * 1.6em)}
-.law p:last-child,.lines p:last-child{margin-bottom:0}
-.diff{white-space:pre-wrap}
-ins{background:var(--add-bg);color:var(--add-ink);text-decoration:none;border-radius:3px;padding:0 1px}
-del{background:var(--rem-bg);color:var(--rem-ink);border-radius:3px;padding:0 1px}
-.blame-wrap{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:18px;align-items:start}
-.blame{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
-.blk{display:grid;grid-template-columns:12rem minmax(0,1fr);border-top:1px solid var(--line);cursor:pointer}
-.blk:first-child{border-top:0}
-.gut{display:grid;gap:2px;align-content:start;padding:12px;border-left:5px solid var(--c);background:color-mix(in srgb,var(--c) 9%,var(--surface));font-size:12.5px;line-height:1.4;color:var(--ink-2)}
-.gut code{font:500 12px var(--f-mono);color:var(--ink)}
-.lines{padding:12px 16px;font:16px/1.65 var(--f-law)}
-.lines:empty{padding:0}
-.blk:hover .gut,.blk:focus-visible .gut,.blk.on .gut{background:color-mix(in srgb,var(--c) 22%,var(--surface))}
-.card{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:12px;padding:16px;background:var(--surface);font-size:14px;position:sticky;top:16px}
-.card h3{margin:0 0 10px;font-size:17px;line-height:1.3}
-.card dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0 0 12px}
-.card dt{color:var(--ink-3)}
-.card dd{margin:0;overflow-wrap:anywhere}
-.amending{white-space:pre-wrap;font:14px/1.55 var(--f-law);background:var(--inset);border-radius:8px;padding:10px 12px;margin:0 0 12px;max-height:22rem;overflow:auto}
-@media (max-width:860px){.blame-wrap{display:block}.card{top:auto;bottom:8px;margin-top:12px;max-height:45vh;overflow:auto;box-shadow:0 4px 24px #0004}}
-@media (max-width:640px){
-  .blk{grid-template-columns:1fr}.gut{border-left:0;border-top:5px solid var(--c)}
-  .law{padding:16px}.timeline li{grid-template-columns:1fr}.timeline .files{grid-column:1}
+body{margin:0;background:var(--page);color:var(--ink);font:400 1.0625rem/1.5 var(--ui);-webkit-text-size-adjust:100%;overflow-wrap:break-word}
+h1,h2,h3,p,ul,ol,blockquote,figure{margin:0}ul,ol{padding:0;list-style:none}
+a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+.w{max-width:1160px;margin-inline:auto;padding-inline:24px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 24px;padding-block:8px;font-size:.9375rem}
+.top a{display:inline-block;padding-block:8px}.brand{font-weight:650;text-decoration:none}
+h1{font:680 clamp(2.375rem,6.4vw,4.75rem)/.98 var(--ui);font-stretch:80%;letter-spacing:-.02em;text-wrap:balance}
+h2{font:680 1.75rem/1.1 var(--ui);font-stretch:85%;letter-spacing:-.01em}
+h3{font:650 1.125rem/1.25 var(--ui)}
+.hd{padding-block:32px 24px}.up{margin-bottom:10px}
+.lede{font-size:1.25rem;line-height:1.45;max-width:38em;margin-top:20px;color:var(--ink-2)}
+.muted{color:var(--ink-2)}
+.error{padding-block:48px;font-size:1.25rem}
+
+/* Plain actions: underlined text with a 44px target */
+.acts{display:flex;flex-wrap:wrap;gap:0 24px;margin:12px 0 -12px}
+.act{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;text-align:left}
+.act:hover{text-decoration-thickness:2px}
+
+/* The date band */
+.band{background:var(--band);color:var(--on-band)}
+.band :focus-visible{outline-color:var(--on-band)}
+.band .w{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 40px;align-items:center;padding-block:14px}
+.ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:500}
+.ask select,.ask input{min-height:44px;padding:0 10px;border:1px solid #8b8d7c;border-radius:4px;background:var(--field);color:var(--on-band);color-scheme:dark;max-width:100%}
+.vers{display:flex;gap:2px}
+.vers a{--c:#ffedc2;min-width:32px;min-height:44px;flex:var(--days) 1 0;padding:12px 0 0 2px;border:2px solid var(--c);color:var(--c);font:640 15px/1 var(--ui);font-stretch:75%;text-decoration:none;white-space:nowrap}
+.vers a.amd{--c:var(--new)}
+.vers a:hover{text-decoration:underline}.vers a[aria-current]{background:var(--c);color:#17180f}
+.vers a.wait{border-style:dashed;flex:0 0 auto;padding-inline:8px}
+.state{grid-column:1/-1;color:var(--on-band-2)}.state b{color:var(--on-band);font-weight:600}.state a{color:var(--on-band)}
+.jump{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding-block:8px}
+.jump button{min-width:44px;min-height:44px;padding:0 6px;border:0;background:none;font-weight:600;text-decoration:underline;text-decoration-color:var(--new);text-decoration-thickness:3px;text-underline-offset:5px}
+.jump button:hover{background:var(--hover)}
+
+/* The spine: a year, then what was written that year */
+.seg{display:grid;grid-template-columns:var(--spine) minmax(0,41rem) minmax(0,var(--side));column-gap:var(--gap);grid-template-rows:auto 1fr}
+.seg+.seg>.yr{border-top:2px solid var(--page)}
+.yr{grid-row:1/span 2;background:var(--old);color:var(--on-old)}
+.amd>.yr{background:var(--new);color:var(--on-new)}
+.yr>*{position:sticky;top:0;display:block;width:100%;padding:16px 0 14px 14px;border:0;background:none;color:inherit;font:640 2.625rem/1 var(--ui);font-stretch:75%;text-align:left}
+button.y:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
+button.y:focus-visible{outline-color:currentColor;outline-offset:-5px}
+.tx{padding-block:16px 6px}
+.law{font:1.09375rem/1.62 var(--law)}
+.law p{margin-bottom:.7em;padding-left:calc(var(--d,0)*var(--in) + var(--lab))}
+.law p>b{float:left;margin-left:calc(var(--lab)*-1);font-weight:400}
+.law p.flat{padding-left:0}
+.seg[data-c] .tx p{cursor:pointer}
+@media (hover:hover){.seg[data-c] .tx:hover{background:var(--hover)}}
+.side{grid-column:3;grid-row:1/span 2;padding-bottom:16px}
+.why{padding-block:18px 8px;scroll-margin-block:24px}
+.why p{margin-top:4px}.why .act{margin-top:2px}
+.more{grid-column:2;padding:4px 0 16px}.more .pane+.pane{margin-top:8px}
+.pane{padding:14px 18px 8px}.pane h3{font-size:1rem;margin-bottom:8px}
+.was{background:var(--before)}.is{background:var(--now)}
+.said h3{font-size:1rem}.said blockquote{white-space:pre-wrap;font:1rem/1.55 var(--law);margin-block:6px}
+.orig{margin:0 0 14px;padding:12px 16px;background:var(--before);font:1rem/1.5 var(--ui);scroll-margin-block:24px}
+ins{text-decoration:underline;text-decoration-color:var(--new);text-decoration-thickness:3px;text-underline-offset:4px;background:var(--now)}
+del{color:var(--ink-2);text-decoration-thickness:1px}
+
+/* Lists hung on the spine: an Act's contents and its amendments */
+.group{margin-top:0}.group>h2{padding:36px 0 14px calc(var(--spine) + var(--gap));max-width:52rem}
+.rows{padding-block:6px;grid-column:2/-1;max-width:50rem}
+.rows a{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:0 8px;padding:10px 12px 10px 0;text-decoration:none;font-size:1.125rem;line-height:1.4}
+.rows a:hover{background:var(--hover)}.rows a:hover .n{text-decoration:underline}.rows b{font-weight:600}.rows small{font-size:.9375rem;color:var(--ink-2);padding-top:2px}
+.ev{padding-block:16px 20px;grid-column:2/-1;max-width:46rem}.ev .acts{margin:4px 0 -8px}
+.laws a{grid-column:2/-1;align-self:center;padding:18px 0 14px;font:660 clamp(1.5rem,3.4vw,2.125rem)/1.1 var(--ui);font-stretch:82%;text-decoration-thickness:2px;text-decoration-color:var(--new);text-underline-offset:6px}
+.sec{padding-top:56px}.sec>h2{margin-bottom:16px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:32px;max-width:60rem}
+
+/* Comparing two dates */
+.cmp{grid-column:2/-1;padding-block:16px 20px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:10px}.cols.one{grid-template-columns:minmax(0,41rem)}
+.by{margin-top:8px}
+details summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:500}
+details.same{grid-column:2/-1;max-width:41rem;padding-block:6px}
+
+footer{margin-top:72px;border-top:1px solid var(--rule);padding-block:24px 48px;font-size:.9375rem;color:var(--ink-2)}footer p{max-width:44em}
+.more,.orig{animation:in .18s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.more,.orig{animation:none}}
+
+@media (max-width:1080px){:root{--side:230px;--gap:24px;--spine:104px}}
+@media (max-width:860px){
+  :root{--spine:52px;--gap:14px;--lab:2em;--in:.9em}
+  .w{padding-inline:16px}.hd{padding-block:16px 16px}
+  .band .w,.pair{grid-template-columns:minmax(0,1fr)}
+  .spine.w{padding-left:0}
+  .seg{grid-template-columns:var(--spine) minmax(0,1fr);grid-template-rows:none}.yr{grid-row:1/span 4}
+  .side{display:contents}.why,.more,.said{grid-column:2}.more{order:1}.said{order:2;padding-bottom:16px}
+  .yr>*{font-size:1.4375rem;padding:18px 0 14px 7px}
+  .why{padding-block:0 12px}.why h3{font-size:1.0625rem}
+  .tx{padding-bottom:0}.cols,.cols.one{grid-template-columns:minmax(0,1fr)}
+  .group>h2{padding:28px 0 10px calc(var(--spine) + var(--gap));font-size:1.375rem}
+  .rows a{grid-template-columns:2.2em minmax(0,1fr);font-size:1.0625rem;padding-right:0}.rows small{grid-column:2}
+  .pane{padding:12px 14px 6px}.sec{padding-top:40px}
 }
 </style>
 </head>
 <body>
-<header class="wrap top">
-  <a class="brand" href="#/"><code>git blame</code> the Constitution</a>
-  <p class="disclaimer"><b>Unofficial</b> Not legal advice. <a id="official" href="https://www.indiacode.gov.in">Official text</a></p>
+<header class="w top">
+  <a class="brand" href="#/">git blame the Constitution</a>
+  <p>Unofficial, not legal advice. <a id="official" href="https://www.indiacode.gov.in">Official text</a></p>
 </header>
-<main class="wrap" id="app"></main>
+<main id="app"></main>
+<footer><div class="w"><p>The name comes from git, a tool programmers use to track changes. Its “blame” command shows who last changed each line. <a href="https://github.com/KurianJose7586/git-blame-the-constitution">How this is made</a></p></div></footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>
