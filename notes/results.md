@@ -1450,3 +1450,11 @@ The 14:
 - **Repealed sections** were sometimes glued to the end of the section before (IPC ss. 56 and 492, Companies Act ss. 194, 304 and 325).
 - **Unchanged:** the Constitution and the RTI Act parse as before. One RTI footnote, a notification of 2008, is now understood; the published RTI repository was built without it and hasn't been rebuilt.
 - **IndiaAmend-200 and its scores** use the files as frozen and weren't rebuilt.
+
+## 2027-01-01 (evening): seven more PDFs, all scans: nothing built from them
+
+**What came:** the Transfer of Property, Specific Relief, Limitation, Hindu Marriage, Hindu Succession, Foreign Exchange Management and Prevention of Corruption Acts from thc.nic.in (151 MB, with approval). None has a text layer.
+
+- **They aren't the official print.** The pages looked at are photographs of an annotated edition, with case notes between the sections. The notes would be somebody's copyright, and would have to be cut out of the law by hand.
+- **OCR isn't exact enough.** Tesseract (300 dpi) on three of them, one page of each read: "$." for "8.", "contro]", "(6)" for "(b)", "aay", "(vii)" for "(iii)". It scored 2.5% to 7% of words below 80% confidence. A wrong clause number or word here is a wrong law, so OCR was dropped.
+- **Copies with text exist** for these seven and for the three earlier scans, on other official sites (about 3.6 MB in all, found by search, sizes checked, not downloaded): thc.nic.in's second Transfer of Property file; sclsc.gov.in for Specific Relief, Limitation, Hindu Marriage and Hindu Succession; fifp.gov.in for FEMA; the Bombay High Court's library (`bombayhighcourt.gov.in/bhc/libweb/legislation/actc/YEAR.NUMBER.pdf`) for Prevention of Corruption, Medical Termination of Pregnancy, Forest (Conservation) and Senior Citizens. Whether they carry usable footnotes isn't known until they are read.
