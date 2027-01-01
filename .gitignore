@@ -5,3 +5,4 @@ __pycache__/
 reader/data/
 sources/
 *.local.md
+silver/laws.json

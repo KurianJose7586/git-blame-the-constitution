@@ -27,6 +27,18 @@ def parse(message):
     return trailers, "\n\n".join(paras[1:-1]) or None
 
 
+def list_laws(folder):
+    """laws.json: every law in the folder, with what the home page says about it."""
+    laws = []
+    for p in sorted(folder.glob("*.json")):
+        if p.name != "laws.json":
+            d = json.loads(p.read_text(encoding="utf-8"))
+            only = [f["path"] for f in d["files"] if not f["path"].endswith("/README.md")]
+            laws.append({"law": p.stem, "title": d["title"]}
+                        | {k: d[k] for k in ("upto", "ended") if d.get(k)} | ({"only": only} if len(only) < 5 else {}))
+    (folder / "laws.json").write_text(json.dumps(laws, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def export(repo, out):
     repo, out = Path(repo), Path(out)
     readme = (repo / "README.md").read_text(encoding="utf-8")
@@ -73,9 +85,7 @@ def export(repo, out):
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    laws = [{"law": p.stem, "title": json.loads(p.read_text(encoding="utf-8"))["title"]}
-            for p in sorted(out.parent.glob("*.json")) if p.name != "laws.json"]
-    (out.parent / "laws.json").write_text(json.dumps(laws, ensure_ascii=False, indent=1), encoding="utf-8")
+    list_laws(out.parent)
     return out
 
 

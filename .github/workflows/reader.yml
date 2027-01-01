@@ -31,6 +31,10 @@ jobs:
             pushed=$(git ls-remote "https://github.com/india-law/$law" refs/heads/main | cut -f1)
             [ "$built" = "$pushed" ] || { echo "::error::$law: built $built, but india-law/$law is at $pushed"; exit 1; }
           done
+      - name: Add the laws rebuilt from footnotes (made by publish/silver.py), which replace the hand-made start of the Constitution
+        run: |
+          cp silver/*.json reader/data/
+          uv run --locked publish/silver.py reader/data
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: reader

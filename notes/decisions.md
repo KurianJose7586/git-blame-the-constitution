@@ -272,3 +272,12 @@ The hard half was still 50 short. India Code holds three principal Acts both as 
 - **An Act that amends one of our laws in passing** is found by the law's name in an amending sentence, as the Data Protection Act's s. 44(3) was. A table of amendments, as in the Jammu and Kashmir Reorganisation Act's Fifth Schedule, isn't read, but the run fails and says the Act names the law.
 - **The alert is a failed run,** which GitHub mails out. The Acts already read are kept in the Actions cache; if that is ever lost, the next run takes the whole list as read, so an Act new that day would be missed.
 - **It runs daily from 31 Dec (your call),** at 08:47 in India. Opening pull requests also needs a repository setting.
+
+## 2027-01-02: Permission, and every law in the reader
+
+- **Permission isn't needed for the law texts.** A lawyer the project asked said so. Still to confirm in writing: whether that covers the official copies' footnotes as well as the law's own words, and whether any condition applies, such as adding commentary or naming the source. India Code's ban on scripted access is a site rule, not copyright, so it stands.
+- **Published on 2 January 2027 (your call):** the Constitution and 53 of the 56 Acts. Held back, because their copies miss major later changes: the Benami, Prevention of Corruption and SC/ST Atrocities Acts. Each later publication needs its own yes.
+- **Rebuilt laws go to the reader straight from their history files** (`publish/silver.py`), not through a git repository each. The reader has to say things a commit can't, and the 56 Acts have no repository under `india-law` yet.
+- **The reader says what it doesn't know.** It gives the newest dated change in the copy, whether the Act has been repealed, and where earlier words aren't recorded. It never shows a guessed day as a date, and never says "in the law today" about a rebuilt law.
+- **Assent isn't commencement.** An Act's first version is dated by its assent, and the page says the source doesn't give the day each section took effect.
+- **The hand-made history wins** where both cover a change: the Preamble and article 15 keep their checked words, dates and sources.

@@ -1,6 +1,10 @@
 // "Is this still the law?" Finds a pasted quote in every version of every provision, and says whether the version
 // it fits best is today's. Runs in the reader's browser: the pasted text is never sent anywhere.
 
+// The day a version is read from. A rebuilt law (publish/silver.py) gives each version its own; otherwise it's its commit's.
+export const began = (law, v) => v.from ?? law.commits[v.commit].in_force;
+export const ended = (law, day) => !!law.ended && law.ended.on <= day;
+
 // Words, compared without case, punctuation or hyphens, each keeping the text it came from. "…" marks an omission.
 const WORD = /\u2026|\.{3,}|[\p{L}\p{N}]+(?:['’][\p{L}]+|[-‐‑]\s*[\p{L}\p{N}]+)*/gu;
 export function tokens(text) {
@@ -18,7 +22,7 @@ const cache = new WeakMap();
 const grams = (ws) => new Set(ws.slice(2).map((w, i) => `${ws[i]} ${ws[i + 1]} ${w}`));
 function version(v) {
   if (!cache.has(v)) {
-    const ts = (v.text ?? "").split("\n").filter((l) => l.trim()).flatMap((l, line) => {
+    const ts = (v.text ?? "").replaceAll("[earlier words not recorded]", "").split("\n").filter((l) => l.trim()).flatMap((l, line) => {
       const body = l.replace(/^ *- |^# /, ""), label = body.match(/^(\(\w+\)|\d+[A-Z]*\.) /)?.[1];
       return tokens(body.replace(/\*/g, "")).map((t, i) => ({ ...t, line, free: l.startsWith("# ") || (!!label && i === 0) }));
     });
@@ -26,6 +30,17 @@ function version(v) {
   }
   return cache.get(v);
 }
+
+// A version as one plain string of the same words, for a quick look before version() reads it word by word.
+// Most lines are the same in every version, so each is made plain once.
+const plains = new Map(), flats = new WeakMap();
+function plain(l) {
+  if (!plains.has(l)) plains.set(l, l.replace("[earlier words not recorded]", "").toLowerCase()
+    .replace(/^ *- (?:(?:\(\w+\)|\d+[a-z]*\.) )?/, "").replace(/[*\u00ad]/g, "")
+    .replace(/([\p{L}\p{N}])(?:[-‐‑]\s*|['’])(?=[\p{L}\p{N}])/gu, "$1").replace(/[^\p{L}\p{N}]+/gu, " ").trim());
+  return plains.get(l);
+}
+const flat = (v) => flats.get(v) ?? (flats.set(v, (v.text ?? "").split("\n").map(plain).filter(Boolean).join(" ")), flats.get(v));
 
 // The best local alignment of a quote with a version: +3 a shared word, −2 a word only in the quote, −1 one only in the law.
 export function align(q, ts) {
@@ -64,11 +79,16 @@ export function check(text, laws, today) {
   if (size > MAX) return { kind: "long", max: MAX };
   const ws = q.map((t) => t.w); // with and without anything that looks like a label
   const want = [...new Set([...grams(ws), ...grams(ws.filter((w) => !/^(\d+|[a-z]|[ivx]+)$/.test(w)))])];
-  const near = laws.flatMap((law) => law.files.filter((f) => !f.path.endsWith("README.md")).map((file) => ({ law, file,
-    hits: Math.max(...file.versions.map((v) => want.reduce((s, g) => s + version(v).grams.has(g), 0))) })))
+  // Reading every word of every law takes seconds, so first look for a dozen of the quote's phrases in the plain text.
+  const few = want.filter((_, i) => i % Math.ceil(want.length / 12) === 0);
+  const likely = laws.flatMap((law) => law.files.filter((f) => !f.path.endsWith("README.md")).map((file) => ({ law, file,
+    n: Math.max(...file.versions.map((v) => few.reduce((s, g) => s + flat(v).includes(g), 0))) })))
+    .filter((c) => c.n).sort((a, b) => b.n - a.n).slice(0, 60);
+  const near = likely.map(({ law, file }) => ({ law, file,
+    hits: Math.max(...file.versions.map((v) => want.reduce((s, g) => s + version(v).grams.has(g), 0))) }))
     .filter((c) => c.hits).sort((a, b) => b.hits - a.hits).slice(0, 8); // ponytail: 8 closest provisions get the full comparison
   const found = near.map(({ law, file }) => {
-    const live = (v) => { const d = law.commits[v.commit].in_force; return !!d && d <= today; };
+    const live = (v) => { const d = began(law, v); return !!d && d <= today; };
     const fits = file.versions.map((v) => align(q, version(v).ts)), ks = file.versions.map((_, k) => k);
     const best = (list) => Math.max(0, ...list.map((k) => fits[k].score));
     const now = ks.filter((k) => live(file.versions[k])), wait = ks.filter((k) => !live(file.versions[k]));
@@ -82,7 +102,7 @@ export function check(text, laws, today) {
     return { law, file, k, kind: kind0 || (k === now.at(-1) ? "now" : "old"), next: now[now.indexOf(k) + 1], today: now.at(-1),
       score: fit.score, ops: fit.ops, before: intro ? [] : fit.before, after: fit.after, off, matched,
       lines: new Set(fit.ops.filter((o) => o.q && o.t).map((o) => o.t.line)) };
-  }).filter(Boolean).sort((a, b) => b.score - a.score || (b.kind === "now") - (a.kind === "now"));
+  }).filter(Boolean).sort((a, b) => b.score - a.score || (b.kind === "now") - (a.kind === "now") || ended(a.law, today) - ended(b.law, today));
   if (!found.length) return { kind: "none" };
   return { ...found[0], also: found.slice(1).filter((f) => f.score === found[0].score) };
 }

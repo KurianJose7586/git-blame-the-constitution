@@ -20,6 +20,12 @@ test("as in force on a date", () => {
   assert.equal(text("2026-11-21"), "1977"); // an unknown commencement is never shown as in force
 });
 
+test("a rebuilt law's versions carry their own dates", () => { // publish/silver.py
+  const old = { commits: [{ enacted: "1860-10-06", in_force: null, placed: "1860-10-06" }, { in_force: null, placed: "1951-01-01" }, { in_force: null, placed: null }] };
+  const f = { versions: [{ commit: 0, text: "a", from: "1860-10-06" }, { commit: 1, text: "b", from: "1951-01-01" }, { commit: 2, text: "c", from: null }] };
+  assert.deepEqual(["1860-10-05", "1900-01-01", "2026-01-01"].map((d) => versionAt(old, f, d)?.text), [undefined, "a", "b"]);
+});
+
 test("as published on a date", () => {
   assert.equal(text("1949-11-26", "enacted"), "1950");
   assert.equal(text("1976-12-20", "enacted"), "1977");

@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 from build_repo import build, git, write
+import silver
 from export import blame, export
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,7 +109,7 @@ def test_export(built, tmp_path):
     assert commits[1]["text"].startswith("To article 15 of the Constitution")
     assert data["official"].startswith("https://www.legislative.gov.in/")
     assert json.loads((tmp_path / "laws.json").read_text(encoding="utf-8")) == [
-        {"law": "constitution", "title": "The Constitution of India"}]
+        {"law": "constitution", "title": "The Constitution of India", "only": ["part-iii/article-015.md", "preamble.md"]}]
 
 
 def test_export_refuses_out_of_order_commencement(tmp_path):
@@ -133,6 +134,32 @@ def test_export_of_a_placed_act(tmp_path):
     data = json.loads(export(build(tmp_path / "x.yaml", tmp_path / "repo"), tmp_path / "x.json").read_text(encoding="utf-8"))
     assert data["official"] == "https://example.invalid/x"
     assert data["commits"][0]["enacted"] is None and data["commits"][0]["gazette"] is None
+
+
+def test_silver_export_says_what_it_does_not_know(tmp_path):
+    def act(name, placed, in_force, text, note="Subs. by it."):
+        return {"act": name, "enacted": None, "placed": placed, "source": "s", "sections": [
+            {"section": "2", "footnotes": [note], "files": {"section-001.md": text}} | ({"in_force": in_force} if in_force else {})]}
+    history = {"law": "penal-code", "title": "X", "official": "o", "amendments": [
+        {"act": "X", "enacted": date(1860, 10, 6), "source": "s", "sections": [
+            {"section": None, "in_force": date(1860, 10, 6), "files": {"section-001.md": "# 1. A\n\n[before Act 3 of 1951, s. 2: not quoted in the footnote]\n"}}]},
+        act("Act 3 of 1951", date(1951, 1, 1), None, "b"),
+        act("Act 2 of 1960", date(1960, 5, 1), date(1960, 5, 1), "c"),
+        act("Act 1 of 1955", date(1960, 5, 1), date(1955, 1, 1), "d"),  # it undid the one before, so it comes after it
+        act("Act 9 of 1990", date(1990, 1, 1), None, "e", "Ins. by Act 9 of 1990 (date yet to be notified).")]}
+    data = json.loads(silver.export(history, tmp_path).read_text(encoding="utf-8"))
+    versions = data["files"][0]["versions"]
+    assert "[earlier words not recorded]" in versions[0]["text"] and data["gaps"] == 1
+    assert [v["from"] for v in versions] == ["1860-10-06", "1951-01-01", "1960-05-01", "1960-05-01", None]
+    # assent isn't commencement; a guessed day is never given as one; "upto" counts only dates the source gives
+    assert [c["in_force"] for c in data["commits"]] == [None, None, "1960-05-01", "1955-01-01", None]
+    assert data["upto"] == "1960-05-01" and data["ended"]["on"] == "2024-07-01"
+
+
+def test_silver_orders_skip_the_contents_list():
+    text = "# THE FIRST SCHEDULE\nORDER I\n- 1. Who.\n# THE FIRST SCHEDULE\nORDER I\nParties\nORDER XIII-A\nSummary\nAPPENDIX A PLEADINGS\nORDER FOR COSTS\n"
+    assert silver.orders(text) == {"first-schedule/order-01.md": "# Order I\n\nParties\n", "first-schedule/order-13a.md": "# Order XIIIA\n\nSummary\n",
+                                   "first-schedule/appendix-a.md": "# Appendix A\n\nPLEADINGS\nORDER FOR COSTS\n"}
 
 
 @pytest.mark.parametrize("path", ["../a.md", "/a.md", "..\\a.md", "C:/a.md", "C:a.md"])

@@ -1579,3 +1579,17 @@ Taking the earliest date had also been hiding typing errors in the sources. Corr
 - Notes run together: IBC s. 30(4) (which also had stray markers in its text), two in Drugs and Cosmetics, one in Succession.
 
 Left as printed, but doubtful, and worth checking against the Gazette: Representation of the People 1951, Act 37 of 1957, s. 13 (8-9-1957, elsewhere 18-9-1957); Criminal Procedure, Act 22 of 2018, s. 11 (21-4-2019, the rest 2018); Competition, Act 9 of 2023, s. 12 (18-7-2023, the rest 18-5-2023) and s. 19 (19-9-2024, the rest 10-9-2024); Civil Procedure, Act 104 of 1976, ss. 13 and 32 (1-7-1977 and 1-7-2002, the rest 1-2-1977); Act 1 of 2013 in SARFAESI s. 8 and Recovery of Debts s. 15 (15-5-2013, the rest 15-1-2013); Electricity, Act 57 of 2003, s. 6 (27-4-2004, the rest 27-1-2004).
+
+## 2027-01-02: Every law in the reader
+
+**How:** `uv run publish/silver.py silver out/constitution-silver.yaml out/acts/*.yaml`, with the Constitution's history rebuilt first under the date fix. The reader was then run on all 58 laws: the Constitution, the RTI Act and the 56 rebuilt Acts.
+
+- **Size:** 23 MB of JSON, about 4 MB zipped. The home page no longer loads any of it until a quote is checked.
+- **Against the hand-made history:** the rebuilt article 15 is the same in all four versions. The Preamble is the same but for "Unity", a capital its footnote prints wrongly.
+- **Pages:** 568 views at phone width (every contents page, and up to three provisions of each law: opened, at their first version, and compared with today). No errors, no sideways scrolling. Every one of the 7,668 provisions was also run through the code that dates each line, without a fault. Nobody has read the laws through.
+- **Quote checker:** the first check took 4.7 s on this PC with 58 laws and now takes 1.2 to 1.6 s; later ones 0.1 to 0.9 s. Not timed on a real phone. Against the slower version on 116 quotes drawn from the laws, 113 answers were the same, and the other three were better (an exact match where the old one had missed it).
+- **Found on the way:** the Civil Procedure Code's Order XIIIA, added in 2015 for commercial disputes, has no footnote in this copy, so it looks original. The page warns of it. The same can be true of any text whose change the copy doesn't mark.
+
+**Repealed Acts, and where the dates come from:** the Penal Code, Criminal Procedure Code and Evidence Act (1 July 2024, when the three new codes began); the Factories, Industrial Disputes and Payment of Wages Acts (21 November 2025: SCC Online's list of what the labour codes repealed, read in summary); the rural employment Act (1 July 2026: a news report of the notification of 11 May 2026); the Consumer Protection Act, 1986 (20 July 2020: reported commencement of the 2019 Act; its repeal section wasn't checked separately). None was checked in the Gazette. Whether the Telegraph Act has been repealed couldn't be established, and its page says so.
+
+**Known to be out of date:** the Benami Act (before its 2016 rewrite), Prevention of Corruption (before 2018) and SC/ST Atrocities (before 2018). These three were tested here but not published. Other copies also stop years ago; each page gives its newest dated change. A few of those dates are on the doubtful list above (Competition, SARFAESI, Recovery of Debts, Criminal Procedure).

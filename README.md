@@ -36,7 +36,7 @@ As of 31 Dec 2026:
 | M0, a proof by hand | Public; the hand checks are left |
 | M1, the engine | Done |
 | M2, the model | Done but for its gate, which too few test items can decide: [Sanshodhan-4B](https://huggingface.co/joserman/sanshodhan-4b) is published, tested as published, and compared with five other systems. [How it works, and how well](posts/teaching-a-small-model-to-patch-the-law.md) |
-| M3, the Constitution and 20 Acts | Started: the whole Constitution is rebuilt, but not public until permission to reproduce it arrives |
+| M3, the Constitution and 20 Acts | Started: the whole Constitution is rebuilt, and public on the site with 53 Acts, each marked with its age and gaps |
 | M4, live updates, the benchmark and the paper | Started: the watcher ([watcher/watch.py](watcher/watch.py)) looks for new Acts every day, and the benchmark has its [datasheet](eval/INDIAAMEND.md); its items are private until the reuse of the laws' text is cleared |
 
 On IndiaAmend-200, 194 amendments to Indian law it wasn't trained on, the model gives exactly the right law for 69%, and for 41% of the hard half. The rule-based baseline gets 52% and 0%, Qwen3-32B without training gets 52% and 28%, and Claude Opus 5.6 gets 88% and 77%. Every answer still needs checking. The [model card](model/CARD.md) has the details.
