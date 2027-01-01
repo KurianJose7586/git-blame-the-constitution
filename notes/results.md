@@ -1484,3 +1484,62 @@ The 14:
 - **The heading change was compared on all 41 texts:** only those two Acts parse differently.
 - **Left over:** a few lines still show an unread marker or a repeal note: about nine in Companies, three in Arbitration, one in Succession.
 - **Checked:** tests (111 passed, 1 skipped); `amend verify` (nothing flagged in the nine, except one in Succession); known dates (Hindu Marriage s. 13B 1976, Specific Relief s. 20A 2018, FEMA s. 37A 2015). Not read section by section.
+
+## 2027-01-01 (night): what the Bombay High Court's library has
+
+Its [list of central Acts](https://bombayhighcourt.gov.in/bhc/libweb/legislation/actc/listofcentralacts.htm) has 358 PDFs (334 MB), nearly all uploaded in October 2019, so anything later is missing. Only the list and the sizes were read. Some will be scans, or copies without amendment notes.
+
+50 picked for being widely used and much amended (56 MB), not downloaded:
+
+- Scheduled Castes and the Scheduled Tribes (Prevention of Atrocities) Act, 1989 (`1989.33.pdf`, 0.3 MB)
+- Juvenile Justice (Care and Protection of Children) Act, 2015 (`2016.02.pdf`, 0.2 MB)
+- Protection of Women from Domestic Violence Act, 2005 (`2005.43.pdf`, 0.3 MB)
+- Protection of Women Against Sexual Harassment at Work Place Act, 2013 (`2013.14.pdf`, 0.3 MB)
+- Dowry Prohibition Act, 1961 (`1961.28.pdf`, 0.7 MB)
+- Prohibition of Child Marriage Act, 2006 (`2007.06.pdf`, 0.2 MB)
+- Family Courts Act, 1984 (`1984.66.pdf`, 1.9 MB)
+- Dissolution of Muslim Marriage Act, 1939 (`1939.08.pdf`, 1.7 MB)
+- Pre-conception and Pre-natal Diagnostic Techniques (Prohibition of Sex Selection) Act, 1994 (`1994.57.pdf`, 0.4 MB)
+- Transplantation of Human Organs and Tissues Act, 1994 (`1994.42.pdf`, 0.3 MB)
+- Contempt of Courts Act, 1971 (`1971.70.pdf`, 3.0 MB)
+- Legal Services Authorities Act, 1987 (`1987.39.pdf`, 1.0 MB)
+- Protection of Human Rights Act, 1993 (`1994.10.pdf`, 0.4 MB)
+- Commission of Inquiry Act, 1952 (`1952.60.pdf`, 3.0 MB)
+- Commercial Courts, Commercial Division and Commercial Appellate Division of High Courts Act, 2015 (`2016.04.pdf`, 0.2 MB)
+- Administrative Tribunals Act, 1985 (`1985.13.pdf`, 0.1 MB)
+- Lokpal and Lokayuktas Act, 2013 (`2014.01.pdf`, 0.4 MB)
+- National Investigation Agency Act, 2008 (`2008.34.pdf`, 0.3 MB)
+- Foreign Contribution (Regulation) Act, 2010 (`2010.42.pdf`, 0.3 MB)
+- Conservation of Foreign Exchange and Prevention of Smuggling Activities Act, 1974 (`1974.52.pdf`, 3.0 MB)
+- Environment Protection Act, 1986 (`1986.29.pdf`, 8.1 MB)
+- Air (Prevention And Control of Pollution) Act, 1981 (`1981.14.pdf`, 3.1 MB)
+- National Green Tribunal Act, 2010 (`2010.19.pdf`, 0.2 MB)
+- Scheduled Tribes and Other Traditional Forest Dwellers (Recognition of Forest Rights) Act, 2006 (`2007.02.pdf`, 0.2 MB)
+- Disaster Management Act, 2005 (`2005.53.pdf`, 0.4 MB)
+- Electricity Act, 2003 (`2003.36.pdf`, 0.8 MB)
+- Real Estate (Regulation and Development) Act, 2016 (`2016.16.pdf`, 0.2 MB)
+- National Food Security Act, 2013 (`2013.20.pdf`, 0.3 MB)
+- Mahatma Gandhi National Rural Employment Guarantee Act, 2005 (`2005.42.pdf`, 0.3 MB)
+- Food Safety and Standards Act, 2006 (`2006.34.pdf`, 0.3 MB)
+- Securities and Exchange Board of India Act, 1992 (`1992.15.pdf`, 0.4 MB)
+- Securitisation and Reconstruction of Financial Assets and Enforcement of Security Interest Act, 2002 (`2002.54.pdf`, 0.4 MB)
+- Recovery of Debts Due to Banks and Financial Institutions Act, 1993 (`1993.51.pdf`, 0.3 MB)
+- Benami Transactions (Prohibition) Act, 1988 (`1988.45.pdf`, 0.2 MB)
+- Limited Liability Partnership Act, 2008 (`2009.06.pdf`, 0.4 MB)
+- Micro, Small and Medium Enterprises Development Act, 2006 (`2006.27.pdf`, 0.3 MB)
+- Trade Marks Act, 1999 (`1999.47.pdf`, 0.6 MB)
+- Telecom Regulatory Authority of India Act, 1997 (`1997.24.pdf`, 0.2 MB)
+- Essential Commodities Act, 1955 (`1955.10.pdf`, 7.4 MB)
+- General Clauses Act, 1897 (`1897.10.pdf`, 0.5 MB)
+- Factories Act, 1948 (`1948.63.pdf`, 1.6 MB)
+- Employees' Provident Funds and Miscellaneous Provisions Act, 1952 (`1952.19.pdf`, 1.1 MB)
+- Employees' State Insurance Act, 1948 (`1948.34.pdf`, 1.1 MB)
+- Equal Remuneration Act, 1976 (`1976.25.pdf`, 2.3 MB)
+- Mental Healthcare Act, 2017 (`2017.10.pdf`, 1.3 MB)
+- Rights of Persons with Disabilities Act, 2016 (`2016.49.pdf`, 1.2 MB)
+- Arms Act, 1959 (`1959.54.pdf`, 3.1 MB)
+- Railways Act, 1989 (`1989.24.pdf`, 0.6 MB)
+- Street Vendors (Protection of Livelihood and Regulation of Street Vending) Act, 2014 (`2014.07.pdf`, 0.3 MB)
+- Prohibition of Employment As Manual Scavengers and Their Rehabilitation Act, 2013 (`2013.25.pdf`, 0.3 MB)
+
+**The quote checker, tested on the live site the same night:** 11 pasted lines on a phone-size and a desktop screen, 22 of 22 right, no errors, and no request sent while checking. One flaw: a word swapped for another counts as two ("2 words differ" for "sixty" in place of "thirty").
