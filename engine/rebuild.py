@@ -21,7 +21,7 @@ from pathlib import Path, PurePosixPath
 import yaml
 
 import constitution as C
-from footnotes import COMPOUND, parse as read_note
+from footnotes import ADAPTATIONS, COMPOUND, parse as read_note
 
 ROOT = Path(__file__).resolve().parents[1]
 CHANGES = {"inserted", "added", "substituted", "omitted", "relettered", "renumbered", "amended"}
@@ -287,6 +287,9 @@ def when(group, notes):
     issued = [m for n in notes if (m := ISSUED.search(n["text"]))]
     if issued:
         return min(date(int(m[3]), int(m[2]) if m[2].isdigit() else MONTHS.index(m[2][:3].lower()) + 1, int(m[1])) for m in issued)
+    for name, day in ADAPTATIONS.values():
+        if group[0] == name:
+            return day
     year = re.search(r"\b(1[89]\d\d|20\d\d)\b", group[0])
     return date(int(year[1]) if year else 1950, 1, 1)
 

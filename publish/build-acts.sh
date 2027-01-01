@@ -21,9 +21,20 @@ names="$*"
 mend() {  # text, sed script
     sed -E "$2" "out/criminal/$1.txt" > "out/criminal/$1.mended.txt"
 }
+# The Tripura High Court's copies glue the page's number to its first line, and a few set a marker against the wrong word
+thc() {  # text, sed script
+    sed -E "s/\f[0-9]{1,3} ([0-9]+[A-Z]*\. )/\f\1/;${2:-}" "out/thc/$1.txt" > "out/thc/$1.mended.txt"
+}
 mend iea '/^3\. Ins\. by Act 18 of 1919/,/^9\. Cf\. the General Clauses/{s/^9\. /10. /;s/^8\. /9. /;s/^7\. /8. /;s/^6\. /7. /;s/^5\. /6. /;s/^4\. /5. /;s/^3\. /4. /};s/, threat or 2promise/, threat or2 promise/;s/^(86\. .*judicial records\.)  The Court/\1–– The Court/'
 mend crpc 's/^3\. (Ins\. by s\. 3 and the Second Sch\., ibid\. \(w\.e\.f\. 10-1-1975\)\.)/2. \1/'
-mend ipc '/^5\. Subs\. by Act 26 of 1955.*transportation for life/{N;s/^(5\. [^\n]*)\n(4\. [^\n]*)$/\2\n\1/}'
+mend ipc 's/1\[17 “Government”/1[17. “Government”/;/^5\. Subs\. by Act 26 of 1955.*transportation for life/{N;s/^(5\. [^\n]*)\n(4\. [^\n]*)$/\2\n\1/}'
+for k in cpa1986 hama hmga ida larr pitndps pmla rpa1951 rte telegraph uapa water; do thc $k; done
+thc contract 's/injury2caused/injury2 caused/'
+thc cpc 's/^12\. Bar to further suit —/12. Bar to further suit.—/;s/^([0-9]+[A-Z]*) \. /\1. /;s/Commercial C3ourt/Commercial 3Court/'
+thc drugs '/^33-O\. Power to amend First Schedule\.—/,/^be amended accordingly\./s/^(be amended accordingly\.) *$/\1]/;s/^(drugs confiscated, whichever, is more\])\. *$/\1.]/'  # Chapter IVA's bracket and s. 33J's
+thc gwa 's/in the 1Code/in the1 Code/;s/by 1notification/by1 notification/;s/in the 9 Code/in the9 Code/;s/of the 2Code of Criminal/of the2 Code of Criminal/'
+thc rpa1950 '/^ *1\. +The President of India/,/^ *13\. +Parliamentary/s/^ *([0-9]+)\. +/(\1) /'  # a list inside note 1
+thc wages 's/date5as/date5 as/'
 wipo=https://www.wipo.int/wipolex/en/legislation/details
 ic=https://indiacode.gov.in/server/api/core/bitstreams
 build aadhaar-act "The Aadhaar (Targeted Delivery of Financial and Other Subsidies, Benefits and Services) Act, 2016" 2016-03-25 out/t20/aadhaar/consolidated-uidai.txt https://uidai.gov.in/en/aadhaar-act
@@ -41,5 +52,26 @@ build motor-vehicles-act "The Motor Vehicles Act, 1988" 1988-10-14 out/t20/mv-ac
 build negotiable-instruments-act "The Negotiable Instruments Act, 1881" 1881-12-09 out/t20/ni-act/consolidated-thc.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Negotiable%20Instruments%20Act,%201881.pdf"
 build pocso-act "The Protection of Children from Sexual Offences Act, 2012" 2012-06-19 out/pocso/indiacode-2023.txt https://jharkhandhighcourt.nic.in/jjcpocso/act-rules/AA2012-32.pdf
 build waqf-act "The Waqf Act, 1995" 1995-11-22 out/t20/waqf/consolidated-indiacode-2025.txt $ic/4a8f4e2a-7796-4569-bf82-f26a761a98b6/content
+wait
+build code-of-civil-procedure "The Code of Civil Procedure, 1908" 1908-03-21 out/thc/cpc.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Code%20of%20Civil%20Procedure%201908.pdf"
+build consumer-protection-act-1986 "The Consumer Protection Act, 1986" 1986-12-24 out/thc/cpa1986.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Consumer%20Protection%20Act,%201986..pdf"
+build contract-act "The Indian Contract Act, 1872" 1872-04-25 out/thc/contract.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Indian%20Contract%20Act,%201872.pdf"
+build drugs-and-cosmetics-act "The Drugs and Cosmetics Act, 1940" 1940-04-10 out/thc/drugs.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Drugs%20and%20Cosmetics%20Act,%201940.pdf"
+build guardians-and-wards-act "The Guardians and Wards Act, 1890" 1890-03-21 out/thc/gwa.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Guardians%20and%20Wards%20Act,%201890.pdf"
+build hindu-adoptions-act "The Hindu Adoptions and Maintenance Act, 1956" 1956-12-21 out/thc/hama.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Hindu%20Adoptions%20and%20Maintenance%20Act,%201956.pdf"
+build hindu-minority-act "The Hindu Minority and Guardianship Act, 1956" 1956-08-25 out/thc/hmga.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Hindu%20Minority%20and%20Guardianship%20Act,%201956.pdf"
+wait
+build industrial-disputes-act "The Industrial Disputes Act, 1947" 1947-03-11 out/thc/ida.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Industrial%20Disputes%20Act,%201947.pdf"
+build land-acquisition-act-2013 "The Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act, 2013" 2013-09-26 out/thc/larr.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Right%20to%20Fair%20Compensation%20and%20Transparency%20in%20Land%20Acquisition,%20Rehabilitation%20and%20Resettlement%20Act,%202013..pdf"
+build narcotics-detention-act "The Prevention of Illicit Traffic in Narcotic Drugs and Psychotropic Substances Act, 1988" 1988-09-06 out/thc/pitndps.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Prevention%20of%20Illicit%20Traffic%20in%20Narcotic%20Drugs%20and%20Psychotropic%20Substances%20Act,%201988.pdf"
+build payment-of-wages-act "The Payment of Wages Act, 1936" 1936-04-23 out/thc/wages.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Payment%20of%20Wages%20Act,%201936..pdf"
+build money-laundering-act "The Prevention of Money-Laundering Act, 2002" 2003-01-17 out/thc/pmla.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Prevention%20of%20Money-Laundering%20Act,%202002..pdf"
+build representation-of-the-people-act-1950 "The Representation of the People Act, 1950" 1950-05-12 out/thc/rpa1950.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Representation%20of%20the%20People%20Act,%201950.pdf"
+wait
+build representation-of-the-people-act-1951 "The Representation of the People Act, 1951" 1951-07-17 out/thc/rpa1951.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Representation%20of%20the%20People%20Act,%201951.pdf"
+build right-to-education-act "The Right of Children to Free and Compulsory Education Act, 2009" 2009-08-26 out/thc/rte.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Right%20of%20Children%20to%20Free%20and%20Compulsory%20Education%20Act,%202009.pdf"
+build telegraph-act "The Indian Telegraph Act, 1885" 1885-07-22 out/thc/telegraph.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Indian%20Telegraph%20Act,%201885.pdf"
+build unlawful-activities-act "The Unlawful Activities (Prevention) Act, 1967" 1967-12-30 out/thc/uapa.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Unlawful%20Activities%20(Prevention)%20Act,%201967.pdf"
+build water-act "The Water (Prevention and Control of Pollution) Act, 1974" 1974-03-23 out/thc/water.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Water%20(Prevention%20and%20Ccontrol%20of%20Pollution)%20Act,%201974.pdf"
 wait
 tail -qn 2 out/acts/*.log

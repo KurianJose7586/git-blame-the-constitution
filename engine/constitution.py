@@ -41,9 +41,10 @@ CHAPTER = re.compile(r"^CHAPTER\s+([IVXL]+)\.\s*—\s*(.*)$")
 ACT_CHAPTER = re.compile(r"^CHAPTER\s*([IVXL]+[A-Z]?)$")  # "CHAPTERVII" in WIPO's IT Act
 CITED = "".join(rf"(?<!\b{w})" for w in "section sections clause clauses article articles paragraph paragraphs rule rules "
                 "entry item form Act No. part chapter schedule s. ss. cl. art. arts. and or to than of in".split())  # "section 3 of"
-OPENING = re.compile(r"(?m)^\s*(?:An Act\b|Preamble\.\s*[—–-]+\s*WHEREAS)")  # an Act of 1860 or 1872 has no long title
+STATE = re.compile(r"(?:\d+ )?STATE AMENDMENTS?")  # "57 STATE AMENDMENT": the page's number
+OPENING = re.compile(r"(?m)^\s*(?:An Act\b|Preamble\.?\s*[—–-]+\s*WHEREAS)")  # an Act of 1860 or 1872 has no long title
 ENACTING = re.compile(r"^(?:An Act\b|WHEREAS|AND WHEREAS|Now,?\s+THEREFORE|BE it enacted)")
-ARTICLE = re.compile(r"^\[?(\d+)-?([A-Z]*(?:-[A-Z])?)\.(?:\s|(?=“?[A-Z][a-z]))")  # "[232. Interpretation.—...]", "41.Provisions", "371-I.", "378Z-I."
+ARTICLE = re.compile(r"^\[?(\d+)-?([A-Z]*(?:-[A-Z])?)\.(?:\s|(?=[“\[]?[A-Z][a-z]))")  # "[232. Interpretation.—...]", "41.Provisions", "371-I.", "378Z-I."
 LABEL = re.compile(r"^\((\d+[A-Z]*|[a-z]{1,6}|[A-Z])\)(?=\s|\*|$|\()")  # "(f)* * *": an omitted clause
 # A provision that opens with two labels, "(2)(a) There shall be" or "(3) (a) Subject to": clause (2) starts with
 # its sub-clause (a). Split after the first label, so each can be cited, as art.239AA(2)(a).
@@ -142,9 +143,9 @@ def place(body, keys, page, commenced=frozenset(), ordered=True):
         m = m or re.compile(rf"(?m)^\s*{k}(?=[1-9]\d*-?[A-Z]*\.\s)").search(body, at)
         # the old criminal laws set a marker before a word ("under 4Regulation VII"), after a space ("police-officer 3,",
         # "Judges 9 and", "14 ***") or on a year ("ACT NO. 45 OF 18601", "1882 7 (10 of 1882)"); "section 3 of" is no marker
-        m = m or re.compile(rf"(?<![\w(.]){k}(?=[A-Z][a-z]|[a-z]{{3}}| \*{{3}})|(?<=[a-z.\]]){CITED} {k}(?= ?[,.\]](?:\s|$))"
-                            rf"|(?<=[a-z.,\]]){CITED} {k}(?= (?!of\b)[a-z])|(?<=\d{{4}} ){k}(?= \()"
-                            rf"|(?m:(?<=^ACT NO\. \d\d OF \d{{4}}){k}\s*$|(?<=\d{{4}}) {k}\s*$)").search(body, at)
+        m = m or re.compile(rf"(?<![\w(.]){k}(?=[A-Z][a-z]|[a-z]{{3}}| \*(?:\*\*|\s+\*))|(?<=[a-z.\]]){CITED} {k}(?= ?[,.\]](?:\s|$))"
+                            rf"|(?<=[a-z.,\]]){CITED} {k}(?= (?!of\b)[a-z])|(?<=\d{{4}} ){k}(?= \()|(?<= 1[89]\d\d){k}(?= \()"
+                            rf"|(?m:(?<=^ACT NO\. \d\d OF \d{{4}}){k}\s*$|(?<=^ACT NO\. \d OF \d{{4}}){k}\s*$|^\s*{k}(?=\(\d+[A-Z]? ?\) ?[A-Z])|(?<=\d{{4}}) {k}\s*$)|(?<=[a-z]\.){k}\Z").search(body, at)
         if not m:
             return place(body, keys, page, commenced, ordered=False) if ordered else None
         if not m[0].endswith("[") and (n := re.match(r"(\d+)-?[A-Z]+\.", body[m.end():])):
@@ -193,7 +194,7 @@ def split_notes(lines):
     return notes
 
 
-def brackets(stream, starts, never=frozenset()):
+def brackets(stream, starts, never=frozenset(), notes={}, act=False):
     """Each "]" that closes a marker's "[" becomes a closing token. Returns (stream, brackets never closed, stray "]").
 
     A bracket can span articles ("Arts. 350A and 350B ins."), but the source also leaves a few open: "census.]]"
@@ -201,15 +202,21 @@ def brackets(stream, starts, never=frozenset()):
     opened in ends; `starts` gives the stream index where each of those begins. One opened on words or a clause
     ("shall be 6[shall be liable to ...", "1[(3A) Each division", the Companies Act's ss. 137(3) and 132) holds no
     whole article, so it ends with its article too: else a stray "]" sections later closes it and its note covers
-    all between.
+    all between. So does one whose note is "for section 30" (`notes`): 30A may be in it, 31 isn't.
     """
+    alone = {fid: max(map(int, re.findall(r"\d+", m[1]))) for fid, text in notes.items()
+             if (m := re.search(r"\bfor\s+(?:the\s+)?(?:original\s+)?(?:sections?|ss?)\b\.?\s*"
+                                r"(\d+-?[A-Z]*(?:(?:\s*,\s*|\s+and\s+)\d+-?[A-Z]*)*)\s*(?:\.|,?\s*\(w|$)", text))}
     rank = {"article": 0, "chapter": 1, "part": 2}
     stack, out, stray, unclosed = [], [], 0, []
     for n, (page, line) in enumerate(stream):
         # No bracket crosses a Part or a Schedule, so one still open there was never closed: drop it now, or a stray
         # "]" far on would close it and stretch its note over everything between.
-        for entry in [e for e in stack if n in starts and (e[2] in never and e[1] <= rank[starts[n]]
-                                                           or starts[n] == "part" or e[3])]:
+        clause = act and LABEL.match(flat(line))  # one opened mid-sentence and never closed ends with its clause
+        for entry in [e for e in stack if clause and e[2] in never and e[4] or n in starts and (e[2] in never and e[1] <= rank[starts[n]]
+                                                           or starts[n] == "part" or e[3]
+                                                           or e[0] in alone and (m := ARTICLE.match(flat(line)))
+                                                           and int(m[1]) > alone[e[0]])]:
             stack.remove(entry)
             if entry[2] not in never:
                 unclosed.append(entry)
@@ -219,14 +226,16 @@ def brackets(stream, starts, never=frozenset()):
         for k, piece in enumerate(pieces):
             if piece.startswith(OPEN) or piece == "[":
                 after = flat("".join(pieces[k + 1:]))
-                inner = bool(after) and bool(flat("".join(pieces[:k])) or LABEL.match(after)
-                                             or after.startswith(("Provided", "Explanation")))
-                stack.append((piece[1:-1] if piece != "[" else None, rank.get(starts.get(n), 0), (n, k), inner))
+                inner = bool(flat("".join(pieces[:k])) or LABEL.match(after)
+                             or after.startswith(("Provided", "Explanation")))
+                stack.append((piece[1:-1] if piece != "[" else None, rank.get(starts.get(n), 0), (n, k), inner,
+                              bool(flat("".join(pieces[:k])))))
             elif piece == "]" and stack:
                 fid = stack.pop()[0]
                 pieces[k] = f"{CLOSE}{fid}{END}" if fid else piece
             elif piece == "]":
                 stray += 1
+                pieces[k] = "" if act else piece  # an Act's misprint; the Constitution's were read one by one
         out.append((page, "".join(pieces)))
     return out, unclosed + [e for e in stack if e[2] not in never], stray
 
@@ -263,7 +272,7 @@ def key(match):
 
 
 def segment(stream, act=False):
-    """(units, {stream index: "article", "chapter" or "part"} where each begins)."""
+    """(units, {stream index: "article", "chapter" or "part"} where each begins; "state" for a State's text)."""
     units, starts, last, i = [], {}, (0, ""), 0
     texts = [flat(line) for _, line in stream]
 
@@ -272,11 +281,20 @@ def segment(stream, act=False):
         if not (m and last < key(m) and key(m)[0] - last[0] <= 20):
             return False
         end = next((k for k in range(j + 1, j + 4) if k < len(texts) and ARTICLE.match(texts[k])), j + 4)
-        return bool(HEAD_END.search("\n".join(line for _, line in stream[j:end])) or GONE.match(texts[j][m.end():]))
+        return bool(HEAD_END.search("\n".join(line for _, line in stream[j:end])) or GONE.match(" ".join(texts[j:end])[m.end():]))
 
     def heading_at(j):
         return (0 < len(texts[j]) <= 80 and not DONE.search(texts[j]) and not LABEL.match(texts[j])
                 and not ARTICLE.match(texts[j]) and not PART.match(texts[j]) and not CHAPTER.match(texts[j]))
+
+    def of_a_state(j):  # "354E. ..." / "[Vide Arunachal Pradesh Act 3 of 2019, s. 6]": a section only a State has
+        for k in range(j + 1, len(stream)):
+            if re.match(r"\s*\[\s*(?:Vide\b|Ins\. by the Jammu and Kashmir Reorg)", texts[k]):
+                return True
+            if STATE.fullmatch(texts[k].strip()) or PART.match(texts[k]) or ACT_CHAPTER.match(texts[k]) or SCHEDULE.match(texts[k]) or (
+                    article_at(k) and key(ARTICLE.match(texts[k]))[0] != key(ARTICLE.match(texts[j]))[0]):  # 509A, 509B: one note
+                return False
+        return False
 
     while i < len(stream):
         line, text = stream[i][1], texts[i]
@@ -287,6 +305,11 @@ def segment(stream, act=False):
             units.append(["schedule", ORDINALS.index(m[1].lower()) + 1 if m[1] else
                           ROMANS.index((m[2] or "I").lower()) + 1, line, []])
             starts[i] = "part"
+        elif act and STATE.fullmatch(text.strip()) and units[-1][0] == "schedule":  # a State's own, to the next Schedule
+            j = next((j for j in range(i + 1, len(stream)) if SCHEDULE.match(texts[j])), len(stream))
+            starts.update(dict.fromkeys(range(i, j), "state"))
+            i = j
+            continue
         elif units[-1][0] == "schedule":  # a Schedule runs to the next one: no Parts or articles inside
             units[-1][-1].append(line)
             if ENTRY.match(re.sub(r"[\[\]]", "", text)):  # "23.] Manipur": a bracket never closed closes here
@@ -316,10 +339,12 @@ def segment(stream, act=False):
             starts[i] = "chapter"
             i = j
             continue
-        elif act and re.fullmatch(r"STATE AMENDMENTS?", text.strip()):  # India Code's note of a State's own
-            j = i + 1                                                     # amendment, to the next section: not law
-            while j < len(stream) and not (article_at(j) or ACT_CHAPTER.match(texts[j]) or SCHEDULE.match(texts[j])):
+        elif act and STATE.fullmatch(text.strip()):  # India Code's note of a State's own amendment, to the next section
+            j = i + 1                                # of the Act: not law
+            while j < len(stream) and not (PART.match(texts[j]) or ACT_CHAPTER.match(texts[j]) or SCHEDULE.match(texts[j])
+                                           or article_at(j) and not of_a_state(j)):
                 j += 1
+            starts.update(dict.fromkeys(range(i, j), "state"))
             i = j
             continue
         elif article_at(i):
@@ -475,6 +500,7 @@ def parse(pages, act=False):
     The trail is every line of the document in order: (path, line number, source with markers as tokens), with
     path None and a label for what has no file (omitted articles, sub-headings). engine/rebuild.py reads it."""
     stream, notes, unpaired = [], {}, []
+    pages = [re.sub("―([^―‖]*)‖", r"“\1”", p).replace("―", "—") for p in pages]  # U+2015, in copies of the Acts of 1956
     start = next(i for i, text in enumerate(pages)  # "Be it enacted" in UIDAI's Aadhaar Act; "It is hereby
                  if re.search(r"(?i)BE it enacted|hereby enacted|It is\s+enacted" if act else "WE, THE PEOPLE OF INDIA", text))  # enacted", 1881
     if act and start and not OPENING.search(pages[start]):  # the long title ends the page before
@@ -508,8 +534,11 @@ def parse(pages, act=False):
         end = next(i for i in range(top, len(stream)) if re.search(r"enacted", flat(stream[i][1]))) + 1
         stream[top - 2:end] = stream[top:end] + stream[top - 2:top]
     starts = segment(stream, act)[1]
-    never = brackets(stream, starts)[1]
-    stream, left, stray = brackets(stream, starts, {e[2] for e in never})
+    if "state" in starts.values():  # out before brackets are paired: one never closed would be closed in text that goes
+        stream = [line for n, line in enumerate(stream) if starts.get(n) != "state"]
+        starts = segment(stream, act)[1]
+    never = brackets(stream, starts, notes=notes, act=act)[1]
+    stream, left, stray = brackets(stream, starts, {e[2] for e in never}, notes, act)
     units = segment(stream, act)[0]
     if not units:
         raise ValueError("no PREAMBLE" + (" or long title (\"An Act ...\")" if act else ""))

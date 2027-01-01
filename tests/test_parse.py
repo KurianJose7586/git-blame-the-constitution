@@ -430,7 +430,7 @@ def test_act_mode_t21s_base_defects():
     assert "EXAMPLE" not in "".join(files.values()) and not report["pages_with_unpaired_footnotes"]
     assert files["section-003.md"].splitlines()[2:] == [
         "- (1) The office shall be at such place as the Government may decide.", "- (2) It may—", "  - (a) sit;",
-        "  - (b) stand;", "  - (d) rest.]"]
+        "  - (b) stand;", "  - (d) rest."]
     assert {path for path, *_ in notes["2.1"]["covers"]} == {"section-002.md"}  # not to the stray "]" in s. 3
 
 
@@ -594,3 +594,56 @@ the case may be.
     assert len(notes) == 4 and not report["pages_with_unpaired_footnotes"]
     for cited in ("Amendments of Act 1 of 1944.", "clause (c) of section 1 of the Act", "under section 1, as"):  # no markers
         assert constitution.place(cited, ["1"], 1, set()) is None
+
+
+def test_a_states_own_sections_are_not_the_acts():
+    """India Code prints what a State changed after the section: not the Act's text, and its new sections not the Act's."""
+    page = """THE TEST ACT, 1950
+ACT NO. 1 OF 1950
+An Act to test.
+BE it enacted by Parliament as follows:—
+CHAPTER I
+PRELIMINARY
+1. Gesture.—Whoever makes a gesture shall be fined.
+STATE AMENDMENT
+Chhattisgarh
+After Section 1 the following shall be inserted, namely:—
+1A. Relatives.—Whoever, being a relative, makes a gesture shall be fined more.
+1B. By phone.—Whoever makes it by phone shall be fined more.
+[Vide Chhattisgarh Act 25 of 2015, sec. 6].
+2. Drink.—Whoever is drunk, that is ―drunken‖, shall be fined."""
+    files, *_ = constitution.parse([page], act=True)
+    assert [f for f in files if "section" in f] == ["chapter-i/section-001.md", "chapter-i/section-002.md"]
+    assert "more" not in str(files) and "“drunken”" in str(files["chapter-i/section-002.md"])
+
+
+def test_adaptation_orders_and_gazette_notices_are_instruments():
+    """ "the A.O. 1950" has no sections, so "s. 3, ibid." after it means the Act before it."""
+    notes = parse_all(["Subs. by Act 3 of 1951, s. 3, for “the States”.", "Subs. by the A.O. 1950, for “His Majesty”.",
+                       "Ins. by s. 3, ibid.", "Ins. by S.O. 726, dated 25th February, 1967.",
+                       "Subs. by s. 3 and the Sch., ibid., for s. 18 which was ins. by the A.O. 1950.",
+                       "The words “or in Burma” rep. by the A.O. 1937."])
+    assert [n["instrument"] for n in notes][:4] == ["Act 3 of 1951", "The Adaptation of Laws Order, 1950", "Act 3 of 1951",
+                                                    "Notification S.O. 726"]
+    assert "Adaptation" not in notes[4]["instrument"]
+    assert (notes[5]["kind"], notes[5]["old"]) == ("omitted", "or in Burma")
+
+
+def test_a_bracket_ends_with_the_sections_its_note_names():
+    """Never closed in print, it was closed by a stray "]" far on (the 1951 Act's s. 30 took in 59 files), or inside a
+    State's text, which goes, so that it ran to the Act's end (the Industrial Disputes Act's s. 2)."""
+    page = """THE TEST ACT, 1950
+ACT NO. 1 OF 1950
+An Act to test.
+BE it enacted by Parliament as follows:—
+1[1. Gesture.—Whoever makes a gesture shall be 2[fined.
+STATE AMENDMENT
+Chhattisgarh
+More.
+1A. Relatives.—Relatives too.
+2. Drink.—Whoever is drunk shall be fined.]
+1. Subs. by Act 2 of 1960, s. 2, for section 1 (w.e.f. 1-1-1960).
+2. Subs. by Act 3 of 1970, s. 2, for “jailed” (w.e.f. 1-1-1970)."""
+    _, notes, *_ = constitution.parse([page], act=True)
+    covered = [{c[0] for c in n["covers"] if len(c) == 2} for n in notes.values()]
+    assert covered == [{"section-001.md"}] * 2

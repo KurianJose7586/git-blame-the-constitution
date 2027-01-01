@@ -1410,3 +1410,43 @@ The 14:
 - **Two Acts built before had lost text, now repaired:** the Negotiable Instruments Act's ss. 3 to 6 (s. 5 was missing and s. 6, "cheque", was garbled), and the Aadhaar Act's s. 2, whose footnotes sat in the text. Neither was published. IndiaAmend-200 and the scores on it use the files as frozen and were not rebuilt.
 - **Every other law parses as before,** the Constitution included, except one serial number in a table in the Companies Act's Schedule II, wrong before and wrong in a different place now.
 - **More sources found:** the Tripura High Court lists about 900 central Acts as PDFs, most of PLAN M3's candidates among them. None downloaded yet.
+
+## 2027-01-01: 18 more Acts from the Tripura High Court's copies: 32 built, on this PC only
+
+**How:** 21 PDFs (31 MB) from thc.nic.in, downloaded with approval; `publish/build-acts.sh` has each URL. Three are scans with no text and weren't built: the Medical Termination of Pregnancy, Forest (Conservation) and Senior Citizens Acts.
+
+| Act | Commits | Instruments | Lines with a stand-in for words not known |
+|---|---|---|---|
+| Code of Civil Procedure, 1908 | 226 | 55 | 231 |
+| Consumer Protection Act, 1986 | 49 | 7 | 28 |
+| Indian Contract Act, 1872 | 16 | 14 | 6 |
+| Drugs and Cosmetics Act, 1940 | 135 | 20 | 104 |
+| Guardians and Wards Act, 1890 | 13 | 10 | 8 |
+| Hindu Adoptions and Maintenance Act, 1956 | 8 | 6 | 5 |
+| Hindu Minority and Guardianship Act, 1956 | 3 | 3 | 0 |
+| Industrial Disputes Act, 1947 | 137 | 49 | 69 |
+| Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act, 2013 | 2 | 2 | 1 |
+| Prevention of Illicit Traffic in Narcotic Drugs and Psychotropic Substances Act, 1988 | 2 | 2 | 0 |
+| Payment of Wages Act, 1936 | 58 | 17 | 29 |
+| Prevention of Money-Laundering Act, 2002 | 66 | 12 | 37 |
+| Representation of the People Act, 1950 | 93 | 47 | 75 |
+| Representation of the People Act, 1951 | 199 | 40 | 125 |
+| Right of Children to Free and Compulsory Education Act, 2009 | 11 | 5 | 3 |
+| Indian Telegraph Act, 1885 | 28 | 16 | 11 |
+| Unlawful Activities (Prevention) Act, 1967 | 43 | 5 | 14 |
+| Water (Prevention and Control of Pollution) Act, 1974 | 46 | 3 | 33 |
+
+- **They are consolidations of about 2019 to 2021,** so later amendments are missing. The Civil Procedure Code's last footnote is of 2002. The 1986 Consumer Protection Act has since been replaced, and the labour and telegraph Acts may have been; the histories don't say.
+- **Little history in three:** the land acquisition, Hindu minority and narcotics detention Acts have one or two amendment footnotes each.
+- **Checked:** the 18 dates of assent against the PDFs; every Act's last commit against its parsed text; `amend verify`; and a few dates known from elsewhere (RPA 1951 s. 8A: 1966, 1975, 2010; PMLA s. 45: 2018, 2019; UAPA s. 43D: 2008; the Industrial Disputes Act's Chapters VA: 1953, and VB: 1976). Not read section by section.
+- **`amend verify` has 38 flags on the Civil Procedure Code,** nearly all in the First Schedule, where each Order's rules start again at 1.
+- **Sections with no file** were mostly repealed, and the copy prints no text for them (the Contract Act's ss. 76 to 123 on the sale of goods, for one). Not each was confirmed.
+
+**Faults the new Acts showed, fixed for all 32:**
+
+- **State law had been taken for national law.** India Code's text prints a State's own amendments after a section. Six sections only some States have sat in the Penal Code (354E, 376F, 379A, 379B, 509A, 509B), one in the CrPC (439A) and one in the Arbitration Act (8B, Bihar's), plus State entries in Schedules. All are out.
+- **The Adaptation of Laws Orders** (1937, 1948, 1950, 1956) and gazette notices cited as "S.O. 726" weren't read as instruments, so their changes were dropped: about 70 footnotes each in the Penal Code and the CPC.
+- **A bracket never closed in print could cover most of an Act:** a 1982 amendment seemed to have inserted 49 files of the Industrial Disputes Act. A bracket now ends with the sections its note names, or with its clause.
+- **Repealed sections** were sometimes glued to the end of the section before (IPC ss. 56 and 492, Companies Act ss. 194, 304 and 325).
+- **Unchanged:** the Constitution and the RTI Act parse as before. One RTI footnote, a notification of 2008, is now understood; the published RTI repository was built without it and hasn't been rebuilt.
+- **IndiaAmend-200 and its scores** use the files as frozen and weren't rebuilt.
