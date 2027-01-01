@@ -1543,3 +1543,25 @@ Its [list of central Acts](https://bombayhighcourt.gov.in/bhc/libweb/legislation
 - Prohibition of Employment As Manual Scavengers and Their Rehabilitation Act, 2013 (`2013.25.pdf`, 0.3 MB)
 
 **The quote checker, tested on the live site the same night:** 11 pasted lines on a phone-size and a desktop screen, 22 of 22 right, no errors, and no request sent while checking. One flaw: a word swapped for another counts as two ("2 words differ" for "sixty" in place of "thirty").
+
+## 2027-01-01 (late night): 15 more Acts from the Bombay High Court library, 56 in all
+
+The 50 PDFs picked above were downloaded (56 MB, `sources/bhc/`, every size as listed). 15 could be built, locally:
+Factories, Family Courts, Benami, Railways, SC/ST Atrocities, SEBI, Recovery of Debts, Human Rights, Human Organs,
+Pre-natal Diagnostics, Trade Marks, SARFAESI, Electricity, Rural Employment Guarantee, Manual Scavengers.
+
+The other 35:
+
+- **18 show no amendment:** they print the Act as passed, so there is no history to rebuild (Domestic Violence, Disaster Management, MSME, Forest Rights, Child Marriage, NIA, LLP, Green Tribunal, FCRA, Sexual Harassment, Food Security, Lokpal, Street Vendors, Juvenile Justice, Commercial Courts, RERA, Disabilities, Mental Healthcare).
+- **9 have no footnotes**, so they don't say what changed (General Clauses, Muslim Marriage, State Insurance, Provident Funds, Commissions of Inquiry, Arms, Contempt, COFEPOSA, Air).
+- **3 are scans:** Essential Commodities and Environment have no text at all, Legal Services Authorities only garbled text.
+- **3 are other Acts.** The library's link for Dowry, TRAI and Food Safety opens a Maharashtra Act of the same number and year.
+- **2 mark their changes another way** (Equal Remuneration has no long title; Administrative Tribunals uses asterisks for every note). They could be added by hand.
+
+The copies stop early: most at 2013 or before. Benami predates its 2016 rewrite, and SC/ST Atrocities its 2018 change.
+
+**Fixed: changes dated too early.** `engine/rebuild.py` joined neighbouring changes by one amending Act into one entry, under the first one's date, so SEBI's penalties of 8 September 2014 had a commit dated 18 July 2013. The `In-Force` trailer was right. All 56 were rebuilt: no commit is now earlier than its own in-force date, and the text of no Act changed except the two mended that night. The published RTI and Constitution histories are written by hand and were never affected.
+
+**Not fixed:** when one section of an amending Act came into force on several days, all its changes get the earliest, in the trailer too. Factories s. 7B and 41F say 1 December 1987 for 1 June 1988. 70 changes in 42 sections of 16 Acts. Splitting them by date needs each looked at, since some odd dates are the source's typing errors ("3013", "2976").
+
+Small leftovers: three stray brackets in Factories, and an entry added to the Electricity Act's Schedule by a 2003 order, shown as if always there. None of the 15 has been read through.

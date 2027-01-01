@@ -388,7 +388,7 @@ def rebuild(files, provenance, trail, official, act="The Constitution of India",
     for c in commits:
         sec = {k: c[k] for k in ("section", "in_force", "retrospective", "footnotes", "files") if c[k] is not None}
         sec.setdefault("section", None)
-        if amendments[-1]["act"] == c["act"] and amendments[-1].get("placed"):
+        if amendments[-1]["act"] == c["act"] and amendments[-1].get("placed") == c["placed"]:
             amendments[-1]["sections"].append(sec)
         else:
             amendments.append({"act": c["act"], "enacted": None, "placed": c["placed"], "source": official,

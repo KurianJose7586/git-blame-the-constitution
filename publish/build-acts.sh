@@ -47,6 +47,16 @@ more succession '/^1\. Rep\. partly by Act 39 of 1925, and finally by Act 1 of 1
 more hma 's/^An act to amend/An Act to amend/'
 # Typed with loose spaces; note 1 to s. 58 says 1920 for 1929 (notes 2 to 4, the same s. 19, and the rest of the Act)
 more tpa 's/ \.—/.—/;s/^([0-9]+ ?\[ ?)?([0-9]+[A-Z]*) \. ?/\1\2. /;s/^1\. Ad d e d .*/1. Added by Act 20 of 1929, s. 19./;s/^2 \.  I n s .*/2. Ins. by s. 19, ibid./;s/^1\.9\.1984 vide/1-9-1984 vide/;s/^3\(0 \./3(i)./;s/^5\.The Act/5. The Act/;s/Itextends 2 in/It extends2 in/;s/becalled/be called/;s/Itshallcome|It shallcome/It shall come/;s/iscompetent/is competent/;s/transferof/transfer of/;s/CHAPTER II 1 *$/CHAPTER II1/;s/^(Suits for foreclosure, sale or redemptions|Foreclosure and sale|Attachment of mortgaged property) 4 *$/\14/;s/^297 ?\. \[A pplication/2[97. [Application/;s/^7\[130A\. Transfer of policy of marine insurance\./130A. [Transfer of policy of marine insurance.7/'
+# The Bombay High Court library's copies (out/bhc/t/, 1 Jan 2027): brackets left open, and sections bracketed with their number
+bhc() {  # text, sed script
+    sed -E "s/\f[0-9]{1,3} ([0-9]+[A-Z]*\. )/\f\1/;${2:-}" "out/bhc/t/$1.txt" > "out/bhc/t/$1.mended.txt"
+}
+for k in 1984.66 1988.45 1989.33 1993.51 1994.10 1994.57 2002.54 2003.36 2005.42 2013.25; do bhc $k; done
+bhc 1948.63 's/(such conditions as it may deem fit) that for/\1] that for/;s/^(maintenance work by such owner, agent, master or other officer-in-charge or person;)/\1]/;s/(by use of lifting machines\.\])/\1]/;s/^(dangerous nature of the manufacturing process or operation\.)/\1]/;s/^\*41F\./1[41F./;s/^(suitable changes in the said Schedule\.)/\1]/;s/^\* (Ins\. by Act 20 of 1987, s\. 20)/1. \1/;s/^\*7B\./2[7B./;s/^\*\. (Ins\. by s\. 4, ibid\.)/2. \1/;s/(shall include plant and machinery\.\])/\1]/;s/\*THE SECOND SCHEDULE/1[THE SECOND SCHEDULE]/;s/^\* (Ins\. by Act 20 of 1987, s\. 45)/1. \1/'
+bhc 1989.24 's/^20-I Power/20-I. Power/'
+bhc 1992.15 's/(maximum of one crore rupees)\];/\1]];/;s/12\[\[which/12[which/;s/^(crore rupees or with both\.\])/\1]/;s/^\[33\. (Amendment of certain enactments\.\])/33. [\1/'
+bhc 1994.42 '/^1\[\(g\) abets/,/^shall/s/^(affection or attachment towards the recipient,)/\1]/'
+bhc 1999.47 '/^\[CHAPTER X\./,/^\(Amendment\) Act, 2010/d;s/^\[(79|8[0-2])\. (.*\]) Omitted by s\. 7, ibid\./\1. [\2 Omitted by Act 40 of 2010, s. 7/'
 wipo=https://www.wipo.int/wipolex/en/legislation/details
 ic=https://indiacode.gov.in/server/api/core/bitstreams
 build aadhaar-act "The Aadhaar (Targeted Delivery of Financial and Other Subsidies, Benefits and Services) Act, 2016" 2016-03-25 out/t20/aadhaar/consolidated-uidai.txt https://uidai.gov.in/en/aadhaar-act
@@ -98,5 +108,23 @@ build special-marriage-act "The Special Marriage Act, 1954" 1954-10-09 out/more/
 build specific-relief-act "The Specific Relief Act, 1963" 1963-12-13 out/more/sra.mended.txt "$sclsc/THE%20SPECIAL%20RELIEF%20ACT,%201963.pdf"
 build succession-act "The Indian Succession Act, 1925" 1925-09-30 out/more/succession.mended.txt "$sclsc/THE%20INDIAN%20SUCCESSION%20ACT%201925.pdf"
 build transfer-of-property-act "The Transfer of Property Act, 1882" 1882-02-17 out/more/tpa.mended.txt "https://www.thc.nic.in/Central%20Governmental%20Acts/Transfer%20of%20Property%20Act,%201882.pdf"
+wait
+build factories-act "The Factories Act, 1948" 1948-09-23 out/bhc/t/1948.63.mended.txt $bhc/1948.63.pdf
+build family-courts-act "The Family Courts Act, 1984" 1984-09-14 out/bhc/t/1984.66.mended.txt $bhc/1984.66.pdf
+build benami-act "The Benami Transactions (Prohibition) Act, 1988" 1988-09-05 out/bhc/t/1988.45.mended.txt $bhc/1988.45.pdf
+build railways-act "The Railways Act, 1989" 1989-06-03 out/bhc/t/1989.24.mended.txt $bhc/1989.24.pdf
+build sc-st-atrocities-act "The Scheduled Castes and the Scheduled Tribes (Prevention of Atrocities) Act, 1989" 1989-09-11 out/bhc/t/1989.33.mended.txt $bhc/1989.33.pdf
+wait
+build sebi-act "The Securities and Exchange Board of India Act, 1992" 1992-04-04 out/bhc/t/1992.15.mended.txt $bhc/1992.15.pdf
+build debt-recovery-act "The Recovery of Debts Due to Banks and Financial Institutions Act, 1993" 1993-08-27 out/bhc/t/1993.51.mended.txt $bhc/1993.51.pdf
+build human-rights-act "The Protection of Human Rights Act, 1993" 1994-01-08 out/bhc/t/1994.10.mended.txt $bhc/1994.10.pdf
+build human-organs-act "The Transplantation of Human Organs and Tissues Act, 1994" 1994-07-08 out/bhc/t/1994.42.mended.txt $bhc/1994.42.pdf
+build prenatal-diagnostics-act "The Pre-conception and Pre-natal Diagnostic Techniques (Prohibition of Sex Selection) Act, 1994" 1994-09-20 out/bhc/t/1994.57.mended.txt $bhc/1994.57.pdf
+wait
+build trade-marks-act "The Trade Marks Act, 1999" 1999-12-30 out/bhc/t/1999.47.mended.txt $bhc/1999.47.pdf
+build sarfaesi-act "The Securitisation and Reconstruction of Financial Assets and Enforcement of Security Interest Act, 2002" 2002-12-17 out/bhc/t/2002.54.mended.txt $bhc/2002.54.pdf
+build electricity-act "The Electricity Act, 2003" 2003-05-26 out/bhc/t/2003.36.mended.txt $bhc/2003.36.pdf
+build rural-employment-act "The Mahatma Gandhi National Rural Employment Guarantee Act, 2005" 2005-09-05 out/bhc/t/2005.42.mended.txt $bhc/2005.42.pdf
+build manual-scavengers-act "The Prohibition of Employment as Manual Scavengers and their Rehabilitation Act, 2013" 2013-09-18 out/bhc/t/2013.25.mended.txt $bhc/2013.25.pdf
 wait
 tail -qn 2 out/acts/*.log

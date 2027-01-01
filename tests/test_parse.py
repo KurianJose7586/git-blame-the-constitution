@@ -328,6 +328,9 @@ def test_rebuild_whole_constitution(whole):
     late = [(a["act"], s["section"]) for a in amendments[1:] for s in a["sections"]
             if s.get("in_force") and a["placed"] > s["in_force"]]
     assert len(late) <= 5, late  # the 70th Amendment on art. 239AA, and four table rows in the First and Fourth Schedules
+    early = [(a["act"], s["section"]) for a in amendments[1:] for s in a["sections"]
+             if s.get("in_force") and a["placed"] < s["in_force"]]
+    assert not early, early  # an act's later sections keep their own dates
     assert len(report["lost"]) <= 0.02 * sum(report["undone"].values()), report["lost"]
 
 
