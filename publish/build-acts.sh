@@ -26,25 +26,31 @@ thc() {  # text, sed script
     sed -E "s/\f[0-9]{1,3} ([0-9]+[A-Z]*\. )/\f\1/;${2:-}" "out/thc/$1.txt" > "out/thc/$1.mended.txt"
 }
 mend iea '/^3\. Ins\. by Act 18 of 1919/,/^9\. Cf\. the General Clauses/{s/^9\. /10. /;s/^8\. /9. /;s/^7\. /8. /;s/^6\. /7. /;s/^5\. /6. /;s/^4\. /5. /;s/^3\. /4. /};s/, threat or 2promise/, threat or2 promise/;s/^(86\. .*judicial records\.)  The Court/\1–– The Court/'
-mend crpc 's/^3\. (Ins\. by s\. 3 and the Second Sch\., ibid\. \(w\.e\.f\. 10-1-1975\)\.)/2. \1/'
+mend crpc 's/^3\. (Ins\. by s\. 3 and the Second Sch\., ibid\. \(w\.e\.f\. 10-1-1975\)\.)/2. \1/;s/(Act 43 of 1983, s\. 4 \(w\.e\.f\. 25-12-)1978/\11983/'
 mend ipc 's/1\[17 “Government”/1[17. “Government”/;/^5\. Subs\. by Act 26 of 1955.*transportation for life/{N;s/^(5\. [^\n]*)\n(4\. [^\n]*)$/\2\n\1/}'
-for k in cpa1986 hama hmga ida larr pitndps pmla rpa1951 rte telegraph uapa water; do thc $k; done
+for k in cpa1986 hama hmga larr rte telegraph uapa water; do thc $k; done
+# Dates mistyped, by the note's own Act or its other notes: 1990 for 1996, 3013, 1975 for 1996, 15-9-1979 for 15-3-1989, 5-9-1979 for 6-8-1975
+thc pitndps 's/(Act 16 of 1996, s\. 2, .*w\.e\.f\. 30-7-)1990/\11996/'
+thc ida 's/(a banking or an insurance company” \(w\.e\.f\. 11-10-)1996/\11995/'  # as its other three notes
+thc pmla 's/15-2-3013/15-2-2013/'
+thc rpa1951 's/(Act 21 of 1996, s\. 6, .*w\.e\.f\. 1-8-)1975/\11996/;s/Act 21 of 1966, s\. 8,(.*1-8-1996)/Act 21 of 1996, s. 8,\1/;s/w\.e\.f\. 15-9-1979/w.e.f. 15-3-1989/;s/(Section 11A re-numbered .*w\.e\.f\. )5-9-1979/\16-8-1975/'
 thc contract 's/injury2caused/injury2 caused/'
 thc cpc 's/^12\. Bar to further suit —/12. Bar to further suit.—/;s/^([0-9]+[A-Z]*) \. /\1. /;s/Commercial C3ourt/Commercial 3Court/'
-thc drugs '/^33-O\. Power to amend First Schedule\.—/,/^be amended accordingly\./s/^(be amended accordingly\.) *$/\1]/;s/^(drugs confiscated, whichever, is more\])\. *$/\1.]/'  # Chapter IVA's bracket and s. 33J's
+thc drugs '/^33-O\. Power to amend First Schedule\.—/,/^be amended accordingly\./s/^(be amended accordingly\.) *$/\1]/;s/^(drugs confiscated, whichever, is more\])\. *$/\1.]/;s/(ins\. by Act 35 of 1960, s\. 9), subs\./\1 and subsequently subs./;s/(ins\. by Act 11 of 1955, s\. 10), omitted/\1 and subsequently omitted/'  # Chapter IVA's bracket and s. 33J's
 thc gwa 's/in the 1Code/in the1 Code/;s/by 1notification/by1 notification/;s/in the 9 Code/in the9 Code/;s/of the 2Code of Criminal/of the2 Code of Criminal/'
 thc rpa1950 '/^ *1\. +The President of India/,/^ *13\. +Parliamentary/s/^ *([0-9]+)\. +/(\1) /'  # a list inside note 1
 thc wages 's/date5as/date5 as/'
 # WIPO's copies number one page's notes 1, 1, 2 for 1, 2, 3 (Arbitration, s. 31A) and 3, 1, ... 5 for 1 to 6 (Companies, s. 454A)
 sed -E 's/^1(\. Subs\. by Act 3 of 2016, s\. 16, for sub-section \(8\))/2\1/;s/^2(\. Ins\. by s\.17, ibid\. \(w\.e\.f\. 23-10-2015\))/3\1/' out/arbitration/wipo-2021.txt > out/arbitration/wipo-2021.mended.txt
-awk '/^3\. Ins\. by Act 29 of 2020, s\. 65 \(w\.e\.f\. 22-1-2021\)/{n=1; sub(/^3/,1); print; next} n&&/^[1-5]\. /{sub(/^[1-5]/,substr($0,1,1)+1)} /\f/{n=0} 1' out/t20/companies/consolidated-wipo-2021.txt > out/t20/companies/consolidated-wipo-2021.mended.txt
+awk '/^3\. Ins\. by Act 29 of 2020, s\. 65 \(w\.e\.f\. 22-1-2021\)/{n=1; sub(/^3/,1); print; next} n&&/^[1-5]\. /{sub(/^[1-5]/,substr($0,1,1)+1)} /\f/{n=0} 1' out/t20/companies/consolidated-wipo-2021.txt | sed 's/26-5-5017/26-5-2017/' > out/t20/companies/consolidated-wipo-2021.mended.txt
+sed -E 's/Act\. No\.? 26 of 2018/Act No. 26 of 2018/;s/^3Ins\. by Act No\. 26 of 2019, sec\. 6 /3 Ins. by Act No. 26 of 2019, sec. 6 /' out/ibc/consolidated-2021-08-12.txt > out/ibc/consolidated-2021-08-12.mended.txt
 # Text copies from other official sites (out/more/, 1 Jan 2027)
 more() {  # text, sed script
     sed -E "s/\f[0-9]{1,3} ([0-9]+[A-Z]*\. )/\f\1/;${2:-}" "out/more/$1.txt" > "out/more/$1.mended.txt"
 }
 for k in fema limitation pca seniors sma sra; do more $k; done
-more succession '/^1\. Rep\. partly by Act 39 of 1925, and finally by Act 1 of 1938\. *$/d'  # no marker on its pages, so s. 195's 1 was taken for one
-more hma 's/^An act to amend/An Act to amend/'
+more succession '/^1\. Rep\. partly by Act 39 of 1925, and finally by Act 1 of 1938\. *$/d;s/w\.e\.f \.1-10-1929/w.e.f. 1-10-1929/'  # no marker on its pages, so s. 195's 1 was taken for one
+more hma 's/^An act to amend/An Act to amend/;s/27-5-2976/27-5-1976/'
 # Typed with loose spaces; note 1 to s. 58 says 1920 for 1929 (notes 2 to 4, the same s. 19, and the rest of the Act)
 more tpa 's/ \.—/.—/;s/^([0-9]+ ?\[ ?)?([0-9]+[A-Z]*) \. ?/\1\2. /;s/^1\. Ad d e d .*/1. Added by Act 20 of 1929, s. 19./;s/^2 \.  I n s .*/2. Ins. by s. 19, ibid./;s/^1\.9\.1984 vide/1-9-1984 vide/;s/^3\(0 \./3(i)./;s/^5\.The Act/5. The Act/;s/Itextends 2 in/It extends2 in/;s/becalled/be called/;s/Itshallcome|It shallcome/It shall come/;s/iscompetent/is competent/;s/transferof/transfer of/;s/CHAPTER II 1 *$/CHAPTER II1/;s/^(Suits for foreclosure, sale or redemptions|Foreclosure and sale|Attachment of mortgaged property) 4 *$/\14/;s/^297 ?\. \[A pplication/2[97. [Application/;s/^7\[130A\. Transfer of policy of marine insurance\./130A. [Transfer of policy of marine insurance.7/'
 # The Bombay High Court library's copies (out/bhc/t/, 1 Jan 2027): brackets left open, and sections bracketed with their number
@@ -66,7 +72,7 @@ build companies-act "The Companies Act, 2013" 2013-08-29 out/t20/companies/conso
 build code-of-criminal-procedure "The Code of Criminal Procedure, 1973" 1974-01-25 out/criminal/crpc.mended.txt $wipo/22983
 build competition-act "The Competition Act, 2002" 2003-01-13 out/t20/competition/wipo-2023.txt $wipo/23150
 build evidence-act "The Indian Evidence Act, 1872" 1872-03-15 out/criminal/iea.mended.txt $wipo/22985
-build ibc "The Insolvency and Bankruptcy Code, 2016" 2016-05-28 out/ibc/consolidated-2021-08-12.txt https://ibbi.gov.in/uploads/legalframwork/2022-04-28-181717-r28jw-af0143991dbbd963f47def187e86517f.pdf
+build ibc "The Insolvency and Bankruptcy Code, 2016" 2016-05-28 out/ibc/consolidated-2021-08-12.mended.txt https://ibbi.gov.in/uploads/legalframwork/2022-04-28-181717-r28jw-af0143991dbbd963f47def187e86517f.pdf
 build it-act "The Information Technology Act, 2000" 2000-06-09 out/t20/it-act/consolidated-wipo-2023.txt $wipo/23164
 wait
 build penal-code "The Indian Penal Code, 1860" 1860-10-06 out/criminal/ipc.mended.txt $wipo/22981

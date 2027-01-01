@@ -1562,6 +1562,20 @@ The copies stop early: most at 2013 or before. Benami predates its 2016 rewrite,
 
 **Fixed: changes dated too early.** `engine/rebuild.py` joined neighbouring changes by one amending Act into one entry, under the first one's date, so SEBI's penalties of 8 September 2014 had a commit dated 18 July 2013. The `In-Force` trailer was right. All 56 were rebuilt: no commit is now earlier than its own in-force date, and the text of no Act changed except the two mended that night. The published RTI and Constitution histories are written by hand and were never affected.
 
-**Not fixed:** when one section of an amending Act came into force on several days, all its changes get the earliest, in the trailer too. Factories s. 7B and 41F say 1 December 1987 for 1 June 1988. 70 changes in 42 sections of 16 Acts. Splitting them by date needs each looked at, since some odd dates are the source's typing errors ("3013", "2976").
+**Not fixed that night (fixed next, see below):** when one section of an amending Act came into force on several days, all its changes get the earliest, in the trailer too. Factories s. 7B and 41F say 1 December 1987 for 1 June 1988. 70 changes in 42 sections of 16 Acts. Splitting them by date needs each looked at, since some odd dates are the source's typing errors ("3013", "2976").
 
 Small leftovers: three stray brackets in Factories, and an entry added to the Electricity Act's Schedule by a 2003 order, shown as if always there. None of the 15 has been read through.
+
+## 2027-01-01 (last): one section's changes, each on its own date
+
+The 70 changes above are fixed. `engine/rebuild.py` now makes a commit for each date a section took effect on, so Factories s. 7B and 41F say 1 June 1988. Of 4,517 dated notes in the 56 Acts, 4,512 sit at exactly their own date. The other five are right as they are: one date can't exist ("21-21-2020"), and four in SARFAESI (21 June 2002) come before that Act's own assent, so they sit at the assent.
+
+Taking the earliest date had also been hiding typing errors in the sources. Corrected in `publish/build-acts.sh`, where the source itself shows the slip:
+
+- Impossible years: Companies 5017, Money-Laundering 3013, Hindu Marriage 2976.
+- Dates before the amending Act existed: Criminal Procedure s. 327 (1978 for 1983), PITNDPS s. 10 (1990 for 1996, in a note replacing "1996"), Representation of the People 1951 (1975 for 1996; 15-9-1979 for 15-3-1989).
+- Against the rest of the same section's notes: Representation of the People 1951 s. 11A (5-9-1979 for 6-8-1975), Industrial Disputes s. 2 (11-10-1996 for 1995). These two are the least certain.
+- An Act's year: "Act 21 of 1966" in force in 1996 is Act 21 of 1996.
+- Notes run together: IBC s. 30(4) (which also had stray markers in its text), two in Drugs and Cosmetics, one in Succession.
+
+Left as printed, but doubtful, and worth checking against the Gazette: Representation of the People 1951, Act 37 of 1957, s. 13 (8-9-1957, elsewhere 18-9-1957); Criminal Procedure, Act 22 of 2018, s. 11 (21-4-2019, the rest 2018); Competition, Act 9 of 2023, s. 12 (18-7-2023, the rest 18-5-2023) and s. 19 (19-9-2024, the rest 10-9-2024); Civil Procedure, Act 104 of 1976, ss. 13 and 32 (1-7-1977 and 1-7-2002, the rest 1-2-1977); Act 1 of 2013 in SARFAESI s. 8 and Recovery of Debts s. 15 (15-5-2013, the rest 15-1-2013); Electricity, Act 57 of 2003, s. 6 (27-4-2004, the rest 27-1-2004).

@@ -656,3 +656,13 @@ def test_a_heading_may_end_in_plain_hyphens():  # the Companies Act's s. 3A and 
     for end in (".-If at any", ".--The Central", ".- The", ".—The"):
         assert constitution.HEAD_END.search("3A. Members severally liable" + end), end
     assert not constitution.HEAD_END.search("the rules in S.O.-726 apply")
+
+
+def test_one_sections_changes_keep_their_own_dates():  # the Factories Act's s. 7B: 1 June 1988, s. 7A's: 1 Dec. 1987
+    files, notes, _, trail = constitution.parse([
+        "An Act to regulate labour.\nBE it enacted by Parliament as follows:—\n1. Short title.—This is the Example Act, 2[1948].\n2. Duties.—An occupier shall be "
+        "3[careful], 1[and kind].\n1. Ins. by Act 20 of 1987, s. 4 (w.e.f. 1-12-1987).\n"
+        "2. Subs. by s. 4, ibid., for “1947” (w.e.f. 1-6-1988).\n3. Subs. by s. 4, ibid., for “wary”."], act=True)
+    amendments, _ = rebuild(files, notes, trail, {}, "The Example Act, 1948", date(1948, 9, 23), None)
+    got = [(a["placed"].isoformat(), s["in_force"].isoformat(), sorted(s["files"])) for a in amendments[1:] for s in a["sections"]]
+    assert got == [("1987-12-01", "1987-12-01", ["section-002.md"]), ("1988-06-01", "1988-06-01", ["section-001.md"])]

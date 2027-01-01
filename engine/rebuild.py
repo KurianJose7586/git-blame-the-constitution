@@ -322,9 +322,14 @@ def rebuild(files, provenance, trail, official, act="The Constitution of India",
     kind = "section" if any(re.search(r"(?:^|/)section-", p) for p in files) else "article"
 
     groups, (changes, parents) = {}, events(provenance, trail)
+    first = {}  # one section can start on several days: a group for each, its undated notes with the earliest
+    for _, note, *_ in changes:
+        if note["wef"]:
+            key = note["instrument"], note["section"]
+            first[key] = min(first.get(key, note["wef"]), note["wef"])
     for event in changes:
-        note = event[1]
-        groups.setdefault((note["instrument"], note["section"]), []).append(event)
+        key = event[1]["instrument"], event[1]["section"]
+        groups.setdefault((*key, event[1]["wef"] or first.get(key)), []).append(event)
     placed = {}
     for instrument in {g[0] for g in groups}:
         all_notes = [e[1] for g, es in groups.items() if g[0] == instrument for e in es]
