@@ -1458,3 +1458,29 @@ The 14:
 - **They aren't the official print.** The pages looked at are photographs of an annotated edition, with case notes between the sections. The notes would be somebody's copyright, and would have to be cut out of the law by hand.
 - **OCR isn't exact enough.** Tesseract (300 dpi) on three of them, one page of each read: "$." for "8.", "contro]", "(6)" for "(b)", "aay", "(vii)" for "(iii)". It scored 2.5% to 7% of words below 80% confidence. A wrong clause number or word here is a wrong law, so OCR was dropped.
 - **Copies with text exist** for these seven and for the three earlier scans, on other official sites (about 3.6 MB in all, found by search, sizes checked, not downloaded): thc.nic.in's second Transfer of Property file; sclsc.gov.in for Specific Relief, Limitation, Hindu Marriage and Hindu Succession; fifp.gov.in for FEMA; the Bombay High Court's library (`bombayhighcourt.gov.in/bhc/libweb/legislation/actc/YEAR.NUMBER.pdf`) for Prevention of Corruption, Medical Termination of Pregnancy, Forest (Conservation) and Senior Citizens. Whether they carry usable footnotes isn't known until they are read.
+
+## 2027-01-01 (night): nine more Acts from copies with text: 41 built, on this PC only
+
+**How:** 13 PDFs (6.3 MB) from thc.nic.in, sclsc.gov.in, fifp.gov.in and the Bombay High Court, downloaded with approval; each used one's URL is in `publish/build-acts.sh`.
+
+| Act | Commits | Instruments | Lines with a stand-in | Last amendment in the copy |
+|---|---|---|---|---|
+| Transfer of Property Act, 1882 | 86 | 22 | 43 | 2003 |
+| Indian Succession Act, 1925 | 32 | 22 | 17 | 2002 |
+| Special Marriage Act, 1954 | 32 | 11 | 20 | 2019 |
+| Hindu Marriage Act, 1955 | 30 | 11 | 22 | 2019 |
+| Specific Relief Act, 1963 | 15 | 3 | 4 | 2018 |
+| Foreign Exchange Management Act, 1999 | 9 | 4 | 11 | 2019 |
+| Limitation Act, 1963 | 7 | 7 | 2 | 1999 |
+| Prevention of Corruption Act, 1988 | 3 | 3 | 1 | 2014 |
+| Maintenance and Welfare of Parents and Senior Citizens Act, 2007 | 1 | 1 | 0 | none noted |
+
+(Instruments count the Act itself.)
+
+- **The Prevention of Corruption Act stops before its 2018 rewrite** (Act 16 of 2018), so its text is not today's law.
+- **Four not built:** Hindu Succession (a scan of the 1956 Gazette with a bad text layer, and none of its amendments); CGST (the Gazette of April 2017, as enacted); Medical Termination of Pregnancy ("update 2013") and Forest (Conservation) ("updated as 1988"), whose copies print amended text without saying what changed. For Hindu Succession, aphc.gov.in and cra.tn.gov.in have other copies, not downloaded.
+- **Transfer of Property needed the most mending:** loosely typed section numbers, and a note to s. 58 that says Act 20 of 1920 where the notes beside it, citing the same section 19, mean 1929.
+- **Five sections had been run into the one before:** Companies s. 3A and Money-Laundering s. 72A (headings ending ".-If" and ".--", now read by the parser), Arbitration s. 31A and Companies s. 454A (the source misnumbers that page's notes, mended), and Succession s. 195 (its first digit taken for a footnote marker). All 41 Acts were then searched for more: none found. What the search still lists is explained: State sections, the Civil Procedure Code's Order rules, quoted amendments to other Acts, and numbers with a marker glued on. Companies s. 37ZA was not looked into.
+- **The heading change was compared on all 41 texts:** only those two Acts parse differently.
+- **Left over:** a few lines still show an unread marker or a repeal note: about nine in Companies, three in Arbitration, one in Succession.
+- **Checked:** tests (111 passed, 1 skipped); `amend verify` (nothing flagged in the nine, except one in Succession); known dates (Hindu Marriage s. 13B 1976, Specific Relief s. 20A 2018, FEMA s. 37A 2015). Not read section by section.

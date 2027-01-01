@@ -647,3 +647,9 @@ More.
     _, notes, *_ = constitution.parse([page], act=True)
     covered = [{c[0] for c in n["covers"] if len(c) == 2} for n in notes.values()]
     assert covered == [{"section-001.md"}] * 2
+
+
+def test_a_heading_may_end_in_plain_hyphens():  # the Companies Act's s. 3A and the Money-Laundering Act's s. 72A
+    for end in (".-If at any", ".--The Central", ".- The", ".—The"):
+        assert constitution.HEAD_END.search("3A. Members severally liable" + end), end
+    assert not constitution.HEAD_END.search("the rules in S.O.-726 apply")

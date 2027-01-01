@@ -49,7 +49,7 @@ LABEL = re.compile(r"^\((\d+[A-Z]*|[a-z]{1,6}|[A-Z])\)(?=\s|\*|$|\()")  # "(f)* 
 # A provision that opens with two labels, "(2)(a) There shall be" or "(3) (a) Subject to": clause (2) starts with
 # its sub-clause (a). Split after the first label, so each can be cited, as art.239AA(2)(a).
 DOUBLE = re.compile("^((?:[\x02\x04\x05][^\x03]*\x03)*\\(\\w{1,6}\\))\\s*(?=(?:[\x02\x04\x05][^\x03]*\x03)*\\(\\w{1,6}\\)(?:[\x02\x04\x05][^\x03]*\x03)*\\s)")
-HEAD_END = re.compile("\\.((?:[\x02\x04\x05][^\x03]*\x03|[\\]”])*)\\s*(?:—|–+|-(?=\\s))")  # art. 330A ".-", arts. 124B, 124C ".––", “Cheque.”—
+HEAD_END = re.compile("\\.((?:[\x02\x04\x05][^\x03]*\x03|[\\]”])*)\\s*(?:—|–+|--|-(?=\\s|[A-Z]))")  # art. 330A ".-", arts. 124B, 124C ".––", “Cheque.”—, "cases.-If"
 DONE = re.compile(r"(?:[—–:;.,*]|[;,]\s*(?:and|or))$")  # "–": WIPO's IT Act, "shall–" / "(a) ..."
 OMISSION = re.compile(r"\s*\*(?:\s*\*){2,}")
 COMMENCED = re.compile(r"\d{1,2}(?:st|nd|rd|th)?\b[^.]{0,25}\d{4},?\s+vide\b")  # "20-5-2009, vide S.O. No. 1242(E)"
