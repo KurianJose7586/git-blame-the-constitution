@@ -39,6 +39,9 @@ ENTRY = re.compile(r"^(\d{1,3}[A-Z]*)(?:\.\s|\.?\s*\*)")  # a Schedule's paragra
 CONTINUED = re.compile(r"(?m)^\s*\(Foot-?note Continued?\)\W*$", re.I)
 CHAPTER = re.compile(r"^CHAPTER\s+([IVXL]+)\.\s*—\s*(.*)$")
 ACT_CHAPTER = re.compile(r"^CHAPTER\s*([IVXL]+[A-Z]?)$")  # "CHAPTERVII" in WIPO's IT Act
+CITED = "".join(rf"(?<!\b{w})" for w in "section sections clause clauses article articles paragraph paragraphs rule rules "
+                "entry item form Act No. part chapter schedule s. ss. cl. art. arts. and or to than of in".split())  # "section 3 of"
+OPENING = re.compile(r"(?m)^\s*(?:An Act\b|Preamble\.\s*[—–-]+\s*WHEREAS)")  # an Act of 1860 or 1872 has no long title
 ENACTING = re.compile(r"^(?:An Act\b|WHEREAS|AND WHEREAS|Now,?\s+THEREFORE|BE it enacted)")
 ARTICLE = re.compile(r"^\[?(\d+)-?([A-Z]*(?:-[A-Z])?)\.(?:\s|(?=“?[A-Z][a-z]))")  # "[232. Interpretation.—...]", "41.Provisions", "371-I.", "378Z-I."
 LABEL = re.compile(r"^\((\d+[A-Z]*|[a-z]{1,6}|[A-Z])\)(?=\s|\*|$|\()")  # "(f)* * *": an omitted clause
@@ -133,9 +136,15 @@ def place(body, keys, page, commenced=frozenset(), ordered=True):
         m = strong(k).search(body, at) or min(filter(None, (
             re.compile(rf"(?<=[A-Za-z.,;:)\]”’])(?<!s\.){k}(?=[\s,.;:])").search(body, at),
             re.compile(rf"(?m)^\s*{k}(?=\d+-?[A-Z]*(?:\.\s+\[|\s*\*))").search(body, at))), key=lambda m: m.start(), default=None)
+        m = m or re.compile(rf"(?m)^\s*{k}(?=\d{{3}}\.\s)").search(body, at)  # "1145. Cross-examination": note 1 on s. 145
         # last resort, a note glued to a Schedule paragraph's number: "21. Autonomous districts" is note 2 on para. 1;
         # or an Act's commencement note on a section's: "553B. Appeal to Appellate Tribunal" is note 5 on s. 53B
-        m = m or re.compile(rf"(?m)^\s*{k}(?=\d+-?[A-Z]*\.\s)").search(body, at)
+        m = m or re.compile(rf"(?m)^\s*{k}(?=[1-9]\d*-?[A-Z]*\.\s)").search(body, at)
+        # the old criminal laws set a marker before a word ("under 4Regulation VII"), after a space ("police-officer 3,",
+        # "Judges 9 and", "14 ***") or on a year ("ACT NO. 45 OF 18601", "1882 7 (10 of 1882)"); "section 3 of" is no marker
+        m = m or re.compile(rf"(?<![\w(.]){k}(?=[A-Z][a-z]|[a-z]{{3}}| \*{{3}})|(?<=[a-z.\]]){CITED} {k}(?= ?[,.\]](?:\s|$))"
+                            rf"|(?<=[a-z.,\]]){CITED} {k}(?= (?!of\b)[a-z])|(?<=\d{{4}} ){k}(?= \()"
+                            rf"|(?m:(?<=^ACT NO\. \d\d OF \d{{4}}){k}\s*$|(?<=\d{{4}}) {k}\s*$)").search(body, at)
         if not m:
             return place(body, keys, page, commenced, ordered=False) if ordered else None
         if not m[0].endswith("[") and (n := re.match(r"(\d+)-?[A-Z]+\.", body[m.end():])):
@@ -272,7 +281,7 @@ def segment(stream, act=False):
     while i < len(stream):
         line, text = stream[i][1], texts[i]
         if not units:
-            if text == "PREAMBLE" or act and re.match(r"An Act\b", text):  # "An Act to", "An Act further to amend"
+            if text == "PREAMBLE" or act and OPENING.match(text):  # "An Act to", "An Act further to amend"
                 units.append(["preamble", [] if text == "PREAMBLE" else [line]])
         elif m := SCHEDULE.match(text):
             units.append(["schedule", ORDINALS.index(m[1].lower()) + 1 if m[1] else
@@ -467,8 +476,8 @@ def parse(pages, act=False):
     path None and a label for what has no file (omitted articles, sub-headings). engine/rebuild.py reads it."""
     stream, notes, unpaired = [], {}, []
     start = next(i for i, text in enumerate(pages)  # "Be it enacted" in UIDAI's Aadhaar Act; "It is hereby
-                 if re.search(r"(?i)BE it enacted|hereby enacted" if act else "WE, THE PEOPLE OF INDIA", text))  # enacted", 1881
-    if act and start and not re.search(r"(?m)^\s*An Act\b", pages[start]):  # the long title ends the page before
+                 if re.search(r"(?i)BE it enacted|hereby enacted|It is\s+enacted" if act else "WE, THE PEOPLE OF INDIA", text))  # enacted", 1881
+    if act and start and not OPENING.search(pages[start]):  # the long title ends the page before
         start -= 1
     tops = Counter(running(s) for page in pages for s in [s for s in page.split("\n") if s.strip()][:3])
     heads = {line for line, n in tops.items() if line and n >= max(3, len(pages) // 3)}
@@ -494,6 +503,10 @@ def parse(pages, act=False):
         if stop is not None:
             break
     stream = unstack(stream)
+    top = next((i for i, (_, line) in enumerate(stream) if act and OPENING.match(flat(line))), 0)
+    if top > 1 and ACT_CHAPTER.match(flat(stream[top - 2][1])):  # the Penal Code prints "CHAPTER I" above its Preamble
+        end = next(i for i in range(top, len(stream)) if re.search(r"enacted", flat(stream[i][1]))) + 1
+        stream[top - 2:end] = stream[top:end] + stream[top - 2:top]
     starts = segment(stream, act)[1]
     never = brackets(stream, starts)[1]
     stream, left, stray = brackets(stream, starts, {e[2] for e in never})

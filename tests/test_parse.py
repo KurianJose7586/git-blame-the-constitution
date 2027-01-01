@@ -571,3 +571,26 @@ def test_arbitration_rebuilt_back_and_replayed_forward(tmp_path):
         theirs = reconstruct.words(text[text.find("WHEREAS"):])
         same = sum(b.size for b in difflib.SequenceMatcher(None, ours, theirs, autojunk=False).get_matching_blocks())
         assert same / len(ours) > 0.94
+
+
+def test_an_old_acts_opening_and_its_loose_markers():
+    """The Penal Code: no long title, "CHAPTER I" above the Preamble, and markers on the year, a word and a comma."""
+    page = """THE INDIAN PENAL CODE
+ACT NO. 45 OF 18601
+CHAPTER I
+INTRODUCTION
+Preamble.—WHEREAS it is expedient to provide a general Penal Code for 2[India]; It is
+enacted as follows:—
+1. Title.—This Act shall be called the Indian Penal Code, under 3Regulation VII, 1822, or a police-officer 4, as
+the case may be.
+1. Extended to Berar by Act 4 of 1941.
+2. Subs. by Act 3 of 1951, s. 3, for "the States".
+3. Rep. by the Madras Civil Courts Act, 1873 (3 of 1873).
+4. See the Code of Criminal Procedure, 1973."""
+    files, notes, report, _ = constitution.parse([page], act=True)
+    text = {k: "\n".join(v) if isinstance(v, list) else v for k, v in files.items()}
+    assert "general Penal Code for India; It is enacted as follows" in text["preamble.md"]
+    assert "under Regulation VII, 1822, or a police-officer, as the case may be" in text["chapter-i/section-001.md"]
+    assert len(notes) == 4 and not report["pages_with_unpaired_footnotes"]
+    for cited in ("Amendments of Act 1 of 1944.", "clause (c) of section 1 of the Act", "under section 1, as"):  # no markers
+        assert constitution.place(cited, ["1"], 1, set()) is None

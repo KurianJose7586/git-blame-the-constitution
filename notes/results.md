@@ -1391,3 +1391,22 @@ The 14:
 - **Unchanged:** every other law's text parses as before. The Constitution's rebuilt history gains one commit and loses 3 of its 147 stand-ins; `out/constitution-silver` hasn't been rebuilt with it.
 - **The "to check" commits** are labels out of sequence and unpaired quotes, mostly in the Companies Act's Schedules III, V and VII. Not read yet.
 - **A build takes about four minutes** on Windows, nearly all of it `git commit`.
+
+## 2027-01-01: three more Acts, the old criminal laws: 14 built, on this PC only
+
+**How:** `publish/build-acts.sh`, from WIPO Lex's copies, already here for the linter's table. The Penal Code and the Evidence Act failed before, because they have no long title ("An Act to ...") and open with "Preamble.—WHEREAS".
+
+| Act | Commits | Instruments | Lines with a stand-in for words not known |
+|---|---|---|---|
+| Indian Penal Code, 1860 | 115 | 61 | 57 |
+| Code of Criminal Procedure, 1973 | 166 | 24 | 57 |
+| Indian Evidence Act, 1872 | 45 | 23 | 9 |
+
+- **Dates checked against known history, a few only:** dowry death (IPC s. 304B) in 1986, cruelty (s. 498A) in 1983, stalking (s. 354D) in 2013. None of the three was compared with its Act as first printed.
+- **They end in 2019.** All three were repealed on 1 July 2024, which their histories don't show.
+- **Sections with no file** were repealed before WIPO's copy was made, 18 in the Penal Code and one in the Evidence Act; their text isn't in the footnotes.
+- **Two of the Penal Code's commits come later than they should** (Acts of 1955 and 1957, after one of 2000), because a later change is nested in theirs. Their `In-Force` trailers are right where the footnote gives a date. Git also shows every date before 1970 as 1 January 1970.
+- **Markers the parser now reads:** before a word ("under 4Regulation VII"), after a space ("police-officer 3,"), on a year ("1860" + 1) and on a three-figure section number ("1145." is note 1 on s. 145). They are tried last, and never on a cited number ("section 2 of", "Act 1 of 1944"); a first version did take those, and the IBC's reconstruction test caught it.
+- **Two Acts built before had lost text, now repaired:** the Negotiable Instruments Act's ss. 3 to 6 (s. 5 was missing and s. 6, "cheque", was garbled), and the Aadhaar Act's s. 2, whose footnotes sat in the text. Neither was published. IndiaAmend-200 and the scores on it use the files as frozen and were not rebuilt.
+- **Every other law parses as before,** the Constitution included, except one serial number in a table in the Companies Act's Schedule II, wrong before and wrong in a different place now.
+- **More sources found:** the Tripura High Court lists about 900 central Acts as PDFs, most of PLAN M3's candidates among them. None downloaded yet.

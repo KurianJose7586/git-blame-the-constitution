@@ -6,7 +6,7 @@ Each deliverable has a definition of done. A deliverable isn't finished until ev
 
 **Milestone:** M0 proof, M3 coverage. **Lives on:** a GitHub organisation, one repository per law.
 
-- [ ] The Constitution (every amendment since 1951) and 20 central acts. *The Constitution and 11 Acts are built on this PC from their footnotes (`publish/build-acts.sh`), with gaps in the old text; besides the RTI Act, no Act is public.*
+- [ ] The Constitution (every amendment since 1951) and 20 central acts. *The Constitution and 14 Acts are built on this PC from their footnotes (`publish/build-acts.sh`), with gaps in the old text; besides the RTI Act, no Act is public.*
 - [ ] One Markdown file per section (per article for the Constitution).
 - [ ] One commit per amendment, with trailers: `Amending-Act`, `Section`, `Gazette`, `Enacted`, `In-Force`, `Retrospective`.
 - [ ] Tags for each year, so anyone can check out the law as it stood on 31 December of that year.
