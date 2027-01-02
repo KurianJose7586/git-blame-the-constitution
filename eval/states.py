@@ -1,8 +1,7 @@
-"""The state test (notes/results.md, 2 Jan 2027): amending Acts of Karnataka and Maharashtra, each change checked
-against the state's own full copies of the law before and after it.
+"""Karnataka's Acts as the state prints them, for the state test (notes/state-test.md).
 
-    law(text)       a full copy's sections as law files, its footnotes, markers and appended Acts taken off
-    changes(text)   an amending Act's sections as (number, heading, instructions)
+    law(text)          a full copy's sections as law files, its footnotes, markers and appended Acts taken off
+    ka_changes(text)   an amending Act's sections as (number, heading, instructions); PRS's central ones read too
 """
 import re
 import sys
@@ -19,7 +18,6 @@ DID = (r"(?:Sub(?:s|st|sti|stit|stitu|stituted|situted|sttituted|stitued)|Ins(?:
        r"|The words?|Came into force|Validat\w+|Repealed|Adapted|This Act|These words|Certain words|Item|Entry|Paragraph)")
 NOTE = re.compile(rf"^\s*\d{{1,3}}\s?[.)]?\s*{DID}\b[^“”]*?\b(?:by|w\.?\s?e\.?\s?f|vide|Act|ct|Order|dated|force|Mah)\b.*$", re.I)
 OPEN = r"(?:\d{1,3}\s?\[+\s?)*\[*"
-START = re.compile(rf"^\s*({OPEN})(\d{{1,3}}\s?-?\s?[A-Z]{{0,3}})\s?\.\s*(.*)$", re.S)
 ENDED = re.compile(r"^(?:\W|\d)*(?:THE\s+)?(?:(?:FIRST|SECOND|THIRD|[IVX]+)\s*-?\s*)?(?:SCHEDULE|ANNEXURE|APPENDIX)\b(?!\s+(?:to|of|shall|is|in)\b)"
                    r"|^\W*NOTIFICATION\b|^\W*KARNATAKA ACT\b.*\bOF\b|^\W*(?:Extract|Sections? .* of Act)\b", re.I)
 

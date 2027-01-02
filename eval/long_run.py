@@ -14,10 +14,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run import applied, load_system  # noqa: E402  (puts engine/ and model/ on the path)
+from baseline import baseline  # noqa: E402
 import states  # noqa: E402
 from examples import example  # noqa: E402
 from ops import file_id  # noqa: E402
 from states_items import touched  # noqa: E402
+
+
+def rules(source):
+    """The rules as a person meets them (eval/long_run.py:rules): instructions they report they couldn't read reject
+    the answer, where eval/run.py's regex keeps the rest of it."""
+    ops, misses = baseline(source.split("\n---\n", 1)[0].split("\n", 1)[1])
+    return f"{len(misses)} instructions not read" if misses or not ops else json.dumps(ops, ensure_ascii=False)
 
 
 def run(system, law):
