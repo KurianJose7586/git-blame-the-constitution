@@ -1593,3 +1593,14 @@ Left as printed, but doubtful, and worth checking against the Gazette: Represent
 **Repealed Acts, and where the dates come from:** the Penal Code, Criminal Procedure Code and Evidence Act (1 July 2024, when the three new codes began); the Factories, Industrial Disputes and Payment of Wages Acts (21 November 2025: SCC Online's list of what the labour codes repealed, read in summary); the rural employment Act (1 July 2026: a news report of the notification of 11 May 2026); the Consumer Protection Act, 1986 (20 July 2020: reported commencement of the 2019 Act; its repeal section wasn't checked separately). None was checked in the Gazette. Whether the Telegraph Act has been repealed couldn't be established, and its page says so.
 
 **Known to be out of date:** the Benami Act (before its 2016 rewrite), Prevention of Corruption (before 2018) and SC/ST Atrocities (before 2018). These three were tested here but not published. Other copies also stop years ago; each page gives its newest dated change. A few of those dates are on the doubtful list above (Competition, SARFAESI, Recovery of Debts, Criminal Procedure).
+
+## 2027-01-02: Files for a test on state Acts (list only, nothing downloaded)
+
+`notes/state-test-files.csv`: 214 files, 222.7 MB, sizes from the servers' headers.
+
+- **Karnataka** (dpal.karnataka.gov.in): 10 Acts, each with a full copy after nearly every amendment since 2021. 72 steps, 61 amending Acts, 79 full copies. The longest run is the Land Revenue Act, 12 amendments from 2022 to 2026. The links read like amending Acts ("23 of 2026") but the files' sizes, and a search engine's text of three of them, show whole Acts.
+- **Maharashtra** (lj.maharashtra.gov.in): 6 Acts with one dated full copy each, 41 amending Acts up to those dates, 19 older copies whose dates have to be read inside.
+- **Central** (PRS): 8 amending Acts that our rebuilt Acts credit with 165 changes, on laws the model neither trained nor was tested on.
+- **Left out:** Kerala, Tamil Nadu and Delhi. PRS has their amending Acts, but no dated before and after copies were found. Karnataka's GST Act, because it copies the central one.
+- **Not known until the files are opened:** how many state changes there are, and which files are scans.
+- Both states' sites ask for permission before their text is republished. The test would keep it private.
