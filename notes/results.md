@@ -1604,3 +1604,14 @@ Left as printed, but doubtful, and worth checking against the Gazette: Represent
 - **Left out:** Kerala, Tamil Nadu and Delhi. PRS has their amending Acts, but no dated before and after copies were found. Karnataka's GST Act, because it copies the central one.
 - **Not known until the files are opened:** how many state changes there are, and which files are scans.
 - Both states' sites ask for permission before their text is republished. The test would keep it private.
+
+## 2027-01-02: The state files, downloaded and checked
+
+All 214 came down at the listed size (`sources/states/`, not committed; hashes in `notes/sources.sha256`).
+
+- **Scans:** 3 of 214 in full: Maharashtra's undated Stamp Act copy (not needed), and the central Criminal Law (Amendment) Act, 2013 (16 pages) and the 2011 human organs file (9 pages), which need OCR. No amending Act from either state is a scan.
+- **Karnataka's copies line up.** Of 69 steps from one full copy to the next, 63 gain notes of the form "Substituted by Act N of Y" for that step's Act, 381 in all. In the other 6 the note is there but misprinted ("ct 25 of 2023", "by the Act 37 of 2024"), or, for the Stamp Act's 12 of 2022, already in the copy before, so 11 and 12 of 2022 are one step.
+- **Each Karnataka copy prints its amending Acts at the back.** That appendix has to be cut off before a copy is used: left in, it would put past amendments in the model's input, and it fooled a first count that took any mention of the Act as proof.
+- **Maharashtra's older copies are dated after all** ("modified up to" 2010, 2012, 2013, 2015, 2016 or 2018). Eight amending Acts are later than their law's newest copy or otherwise not in it, and two duplicates of the same copy turned up in several laws.
+- **Instructions ("shall be substituted", "inserted", "omitted" and so on), counted roughly:** Karnataka 536, Maharashtra 278, central 227 without the two scans. Some are to other laws, so this is a ceiling; Karnataka's 381 notes are the better figure for what can be checked.
+- **The splitter reads none of them yet.** `engine/reconstruct.py provisions()` finds no amending section in any of the 110 Acts: the states and PRS lay their headings out differently from the Gazette copies it was written for. That's the next piece of work.
